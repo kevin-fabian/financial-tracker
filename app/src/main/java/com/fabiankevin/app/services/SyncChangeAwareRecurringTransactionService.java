@@ -40,7 +40,7 @@ public class SyncChangeAwareRecurringTransactionService implements RecurringTran
                 .entityType(EntityType.RECURRING_TRANSACTIONS)
                 .entityId(result.id())
                 .operation(SyncChangeOperationType.CREATE)
-                .payload(jsonMapper.writeValueAsString(result.toRecurringTransaction()))
+                .payload(jsonMapper.writeValueAsString(result.toModel()))
                 .build());
         return result;
     }
@@ -55,7 +55,7 @@ public class SyncChangeAwareRecurringTransactionService implements RecurringTran
                 .entityType(EntityType.RECURRING_TRANSACTIONS)
                 .entityId(result.id())
                 .operation(SyncChangeOperationType.UPDATE)
-                .payload(jsonMapper.writeValueAsString(result.toRecurringTransaction()))
+                .payload(jsonMapper.writeValueAsString(result.toModel()))
                 .build());
         return result;
     }
@@ -78,7 +78,7 @@ public class SyncChangeAwareRecurringTransactionService implements RecurringTran
                 .entityType(EntityType.RECURRING_TRANSACTIONS)
                 .entityId(id)
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(rt.toRecurringTransaction()))
+                .payload(jsonMapper.writeValueAsString(rt.toModel()))
                 .build()));
     }
 

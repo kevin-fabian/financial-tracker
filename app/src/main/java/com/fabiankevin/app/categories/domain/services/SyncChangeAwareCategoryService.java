@@ -63,7 +63,7 @@ public class SyncChangeAwareCategoryService implements CategoryService {
                 .entityType(EntityType.CATEGORIES)
                 .entityId(result.category().id())
                 .operation(SyncChangeOperationType.UPDATE)
-                .payload(jsonMapper.writeValueAsString(result))
+                .payload(jsonMapper.writeValueAsString(result.category()))
                 .build());
         return result;
     }
@@ -82,7 +82,7 @@ public class SyncChangeAwareCategoryService implements CategoryService {
                 .entityType(EntityType.CATEGORIES)
                 .entityId(id)
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(existing))
+                .payload(jsonMapper.writeValueAsString(existing.category()))
                 .build());
     }
 

@@ -27,7 +27,7 @@ public record RecurringTransactionSummary(
         Instant createdAt,
         Instant updatedAt
 ) {
-    public RecurringTransaction toRecurringTransaction() {
+    public RecurringTransaction toModel() {
         return new RecurringTransaction(
                 id,
                 null,

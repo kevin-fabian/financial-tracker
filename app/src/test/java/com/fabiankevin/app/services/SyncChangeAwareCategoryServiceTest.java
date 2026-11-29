@@ -208,7 +208,7 @@ class SyncChangeAwareCategoryServiceTest {
             verify(syncChangeService, times(1)).create(captor.capture());
             String payload = captor.getValue().payload();
             assertThat(payload).contains("\"name\":\"Entertainment\"");
-            assertThat(payload).contains("\"totalAmount\":350.25");
+            assertThat(payload).contains("\"icon\":\"🎬\"");
         }
     }
 
@@ -287,7 +287,7 @@ class SyncChangeAwareCategoryServiceTest {
             verify(syncChangeService, times(1)).create(captor.capture());
             String payload = captor.getValue().payload();
             assertThat(payload).contains("\"name\":\"Utilities\"");
-            assertThat(payload).contains("\"totalAmount\":2400.0");
+            assertThat(payload).contains("\"icon\":\"⚡\"");
         }
     }
 

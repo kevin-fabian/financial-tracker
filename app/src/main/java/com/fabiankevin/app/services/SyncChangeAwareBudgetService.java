@@ -43,7 +43,7 @@ public class SyncChangeAwareBudgetService implements BudgetService {
                 .entityType(EntityType.BUDGETS)
                 .entityId(result.budget().id())
                 .operation(SyncChangeOperationType.CREATE)
-                .payload(jsonMapper.writeValueAsString(result.toBudget()))
+                .payload(jsonMapper.writeValueAsString(result.toModel()))
                 .build());
         return result;
     }
@@ -62,7 +62,7 @@ public class SyncChangeAwareBudgetService implements BudgetService {
                 .entityType(EntityType.BUDGETS)
                 .entityId(result.budget().id())
                 .operation(SyncChangeOperationType.UPDATE)
-                .payload(jsonMapper.writeValueAsString(result.toBudget()))
+                .payload(jsonMapper.writeValueAsString(result.toModel()))
                 .build());
         return result;
     }
@@ -77,7 +77,7 @@ public class SyncChangeAwareBudgetService implements BudgetService {
                 .entityType(EntityType.BUDGETS)
                 .entityId(id)
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(existing.toBudget()))
+                .payload(jsonMapper.writeValueAsString(existing.toModel()))
                 .build());
     }
 

@@ -72,7 +72,7 @@ class DefaultUserEntitlementClientTest {
         EntitlementClientResponse expectedResponse = new EntitlementClientResponse(
                 entitlementId, userId, "PARTNERSHIP", true, now, null, null, null, now, now);
 
-        this.mockServer.expect(requestTo(BASE_URL + "/users/" + userId + "/grant-partnership"))
+        this.mockServer.expect(requestTo(BASE_URL + "/entitlements/users/" + userId + "/grant-partnership"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess(jsonMapper.writeValueAsString(expectedResponse), MediaType.APPLICATION_JSON));
 
@@ -91,7 +91,7 @@ class DefaultUserEntitlementClientTest {
     void grantPartnershipEntitlement_apiUnreachable_throwsResourceAccessException() {
         UUID userId = UUID.randomUUID();
 
-        this.mockServer.expect(requestTo(BASE_URL + "/users/" + userId + "/grant-partnership"))
+        this.mockServer.expect(requestTo(BASE_URL + "/entitlements/users/" + userId + "/grant-partnership"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withException(new SocketTimeoutException("Read timed out")));
 
@@ -108,7 +108,7 @@ class DefaultUserEntitlementClientTest {
     void grantPartnershipEntitlement_unauthorized_apiReturns401_throwsRuntimeException() {
         UUID userId = UUID.randomUUID();
 
-        this.mockServer.expect(requestTo(BASE_URL + "/users/" + userId + "/grant-partnership"))
+        this.mockServer.expect(requestTo(BASE_URL + "/entitlements/users/" + userId + "/grant-partnership"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
 
@@ -124,7 +124,7 @@ class DefaultUserEntitlementClientTest {
     void grantPartnershipEntitlement_clientError_apiReturns4xx_propagatesHttpClientErrorException(int httpStatus) {
         UUID userId = UUID.randomUUID();
 
-        this.mockServer.expect(requestTo(BASE_URL + "/users/" + userId + "/grant-partnership"))
+        this.mockServer.expect(requestTo(BASE_URL + "/entitlements/users/" + userId + "/grant-partnership"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.valueOf(httpStatus)));
 
@@ -139,7 +139,7 @@ class DefaultUserEntitlementClientTest {
     void grantPartnershipEntitlement_serverError_apiReturns5xx_propagatesHttpServerErrorException(int httpStatus) {
         UUID userId = UUID.randomUUID();
 
-        this.mockServer.expect(requestTo(BASE_URL + "/users/" + userId + "/grant-partnership"))
+        this.mockServer.expect(requestTo(BASE_URL + "/entitlements/users/" + userId + "/grant-partnership"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.valueOf(httpStatus)));
 
@@ -154,7 +154,7 @@ class DefaultUserEntitlementClientTest {
         UUID userId = UUID.randomUUID();
         String entitlement = "PARTNERSHIP";
 
-        this.mockServer.expect(requestTo(BASE_URL + "/users/" + userId + "/revoke"))
+        this.mockServer.expect(requestTo(BASE_URL + "/entitlements/users/" + userId + "/revoke"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(jsonPath("$.entitlement").value("PARTNERSHIP"))
                 .andRespond(withNoContent());
@@ -168,7 +168,7 @@ class DefaultUserEntitlementClientTest {
     void revokeEntitlement_apiUnreachable_throwsResourceAccessException() {
         UUID userId = UUID.randomUUID();
 
-        this.mockServer.expect(requestTo(BASE_URL + "/users/" + userId + "/revoke"))
+        this.mockServer.expect(requestTo(BASE_URL + "/entitlements/users/" + userId + "/revoke"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withException(new SocketTimeoutException("Read timed out")));
 
@@ -185,7 +185,7 @@ class DefaultUserEntitlementClientTest {
     void revokeEntitlement_unauthorized_apiReturns401_throwsRuntimeException() {
         UUID userId = UUID.randomUUID();
 
-        this.mockServer.expect(requestTo(BASE_URL + "/users/" + userId + "/revoke"))
+        this.mockServer.expect(requestTo(BASE_URL + "/entitlements/users/" + userId + "/revoke"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
 
@@ -201,7 +201,7 @@ class DefaultUserEntitlementClientTest {
     void revokeEntitlement_clientError_apiReturns4xx_propagatesHttpClientErrorException(int httpStatus) {
         UUID userId = UUID.randomUUID();
 
-        this.mockServer.expect(requestTo(BASE_URL + "/users/" + userId + "/revoke"))
+        this.mockServer.expect(requestTo(BASE_URL + "/entitlements/users/" + userId + "/revoke"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.valueOf(httpStatus)));
 
@@ -216,7 +216,7 @@ class DefaultUserEntitlementClientTest {
     void revokeEntitlement_serverError_apiReturns5xx_propagatesHttpServerErrorException(int httpStatus) {
         UUID userId = UUID.randomUUID();
 
-        this.mockServer.expect(requestTo(BASE_URL + "/users/" + userId + "/revoke"))
+        this.mockServer.expect(requestTo(BASE_URL + "/entitlements/users/" + userId + "/revoke"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.valueOf(httpStatus)));
 

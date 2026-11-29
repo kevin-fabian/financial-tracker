@@ -29,7 +29,7 @@ public class DefaultUserEntitlementClient implements UserEntitlementClient {
     public EntitlementClientResponse grantPartnershipEntitlement(UUID userId) {
         try {
             return restClient.post()
-                    .uri(uriBuilder -> uriBuilder.path("/users/{userId}/grant-partnership").build(userId))
+                    .uri(uriBuilder -> uriBuilder.path("/entitlements/users/{userId}/grant-partnership").build(userId))
                     .retrieve()
                     .body(new ParameterizedTypeReference<>() {
                     });
@@ -45,7 +45,7 @@ public class DefaultUserEntitlementClient implements UserEntitlementClient {
     public void revokeEntitlement(UUID userId, String entitlement) {
         try {
             restClient.post()
-                    .uri(uriBuilder -> uriBuilder.path("/users/{userId}/revoke").build(userId))
+                    .uri(uriBuilder -> uriBuilder.path("/entitlements/users/{userId}/revoke").build(userId))
                     .body(new RevokeEntitlementRequest(entitlement))
                     .retrieve()
                     .toBodilessEntity();
