@@ -141,8 +141,8 @@ public class DefaultHouseholdService implements HouseholdService {
 
     @Override
     public List<UUID> getHouseholdMembersUserIds(UUID userId) {
-        List<UUID> memberIds = householdRepository.findMembersUserIdsByUserId(userId);
-        return memberIds.isEmpty() ? List.of(userId) : memberIds;
+        List<UUID> memberUserIds = householdRepository.findMembersUserIdsByUserId(userId);
+        return memberUserIds.isEmpty() ? List.of(userId) : memberUserIds;
     }
 
     @Transactional

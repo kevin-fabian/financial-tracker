@@ -1,6 +1,5 @@
 package com.fabiankevin.app.sync_devices.domain.services;
 
-import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.Page;
 import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.services.HouseholdService;
@@ -19,12 +18,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class DefaultSyncChangeServiceTest {
@@ -130,7 +127,7 @@ class DefaultSyncChangeServiceTest {
         }
 
         @Test
-        void givenNonHouseholdMember_shouldThrowForbiddenException() {
+        void givenNonHouseholdMember_shouldSkipCursorWithoutCallingRepository() {
             UUID requestingUserId = UUID.randomUUID();
             UUID nonMemberId = UUID.randomUUID();
 
@@ -143,11 +140,13 @@ class DefaultSyncChangeServiceTest {
 
             List<SyncCursorQuery> cursors = List.of(cursor);
 
-            assertThatThrownBy(() -> syncChangeService.pullChanges(requestingUserId, 0L, cursors))
-                    .isInstanceOf(ForbiddenException.class)
-                    .hasMessage("User is not a member of the household");
+            when(syncChangeRepository.findChangesAfterBatch(eq(requestingUserId), eq(0L), eq(DEFAULT_PAGE_QUERY)))
+                    .thenReturn(new Page<>(List.of(), 0, 10, 0, 0, true, true));
 
-            verifyNoInteractions(syncChangeRepository);
+            List<SyncScope> result = syncChangeService.pullChanges(requestingUserId, 0L, cursors);
+
+            assertThat(result).isEmpty();
+            verify(syncChangeRepository).findChangesAfterBatch(eq(requestingUserId), eq(0L), eq(DEFAULT_PAGE_QUERY));
         }
 
         @Test
@@ -214,7 +213,7 @@ class DefaultSyncChangeServiceTest {
         }
 
         @Test
-        void givenMultipleHouseholdMembers_shouldValidateAllCursors() {
+        void givenMultipleHouseholdMembersWithOneInvalid_shouldSkipInvalidCursor() {
             UUID requestingUserId = UUID.randomUUID();
             UUID memberId1 = UUID.randomUUID();
             UUID memberId2 = UUID.randomUUID();
@@ -239,11 +238,41 @@ class DefaultSyncChangeServiceTest {
 
             List<SyncCursorQuery> cursors = List.of(validCursor1, validCursor2, invalidCursor);
 
-            assertThatThrownBy(() -> syncChangeService.pullChanges(requestingUserId, 0L, cursors))
-                    .isInstanceOf(ForbiddenException.class)
-                    .hasMessage("User is not a member of the household");
+            SyncChange change1 = SyncChange.builder()
+                    .id(UUID.randomUUID())
+                    .userId(memberId1)
+                    .sequenceId(2L)
+                    .entityType(EntityType.TRANSACTIONS)
+                    .entityId(UUID.randomUUID())
+                    .operation(com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType.CREATE)
+                    .payload("{}")
+                    .createdAt(Instant.now())
+                    .build();
 
-            verifyNoInteractions(syncChangeRepository);
+            SyncChange change2 = SyncChange.builder()
+                    .id(UUID.randomUUID())
+                    .userId(memberId2)
+                    .sequenceId(3L)
+                    .entityType(EntityType.TRANSACTIONS)
+                    .entityId(UUID.randomUUID())
+                    .operation(com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType.CREATE)
+                    .payload("{}")
+                    .createdAt(Instant.now())
+                    .build();
+
+            when(syncChangeRepository.findChangesAfterBatch(eq(requestingUserId), eq(0L), eq(DEFAULT_PAGE_QUERY)))
+                    .thenReturn(new Page<>(List.of(change1), 0, 10, 1, 1, false, false));
+            when(syncChangeRepository.findChangesAfterBatch(eq(memberId1), eq(1L), eq(DEFAULT_PAGE_QUERY)))
+                    .thenReturn(new Page<>(List.of(change1), 0, 10, 1, 1, false, false));
+            when(syncChangeRepository.findChangesAfterBatch(eq(memberId2), eq(2L), eq(DEFAULT_PAGE_QUERY)))
+                    .thenReturn(new Page<>(List.of(change2), 0, 10, 2, 1, false, false));
+
+            List<SyncScope> result = syncChangeService.pullChanges(requestingUserId, 0L, cursors);
+
+            assertThat(result).hasSize(3);
+            verify(syncChangeRepository).findChangesAfterBatch(eq(requestingUserId), eq(0L), eq(DEFAULT_PAGE_QUERY));
+            verify(syncChangeRepository).findChangesAfterBatch(eq(memberId1), eq(1L), eq(DEFAULT_PAGE_QUERY));
+            verify(syncChangeRepository).findChangesAfterBatch(eq(memberId2), eq(2L), eq(DEFAULT_PAGE_QUERY));
         }
 
         @Test

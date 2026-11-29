@@ -388,7 +388,7 @@ class SyncChangesControllerTest {
         }
 
         @Test
-        void givenCursorWithOtherUserIdsButNoHousehold_shouldReturnForbidden() throws Exception {
+        void givenCursorWithOtherUserIdsButNoHousehold_shouldReturnOkWithEmptyScopes() throws Exception {
             UUID userIdA = UUID.randomUUID();
             UUID userIdB = UUID.randomUUID();
             Long primaryLastPulledSequence = 100L;
@@ -411,7 +411,9 @@ class SyncChangesControllerTest {
                                     ))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(jsonMapper.writeValueAsString(request)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.scopes").isArray())
+                    .andExpect(jsonPath("$.scopes.length()").value(0));
         }
     }
 

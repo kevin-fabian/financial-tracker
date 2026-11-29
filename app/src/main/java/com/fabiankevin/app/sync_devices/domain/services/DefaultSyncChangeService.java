@@ -1,6 +1,5 @@
 package com.fabiankevin.app.sync_devices.domain.services;
 
-import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.services.HouseholdService;
 import com.fabiankevin.app.services.queries.PageQuery;
 import com.fabiankevin.app.sync_devices.domain.models.SyncChange;
@@ -30,13 +29,6 @@ public class DefaultSyncChangeService implements SyncChangeService {
     public List<SyncScope> pullChanges(UUID requestingUserId, long lastSequenceId, List<SyncCursorQuery> cursors) {
         List<UUID> householdMemberIds = householdService.getHouseholdMembersUserIds(requestingUserId);
 
-        for (SyncCursorQuery cursor : cursors) {
-            if (!householdMemberIds.contains(cursor.ownerId())) {
-                throw new ForbiddenException(
-                        "User is not a member of the household");
-            }
-        }
-
         SyncCursorQuery primaryCursor = SyncCursorQuery.builder()
                 .ownerId(requestingUserId)
                 .lastPulledSequence(lastSequenceId)
@@ -49,6 +41,7 @@ public class DefaultSyncChangeService implements SyncChangeService {
 
         List<SyncCursorQuery> validCursors = allCursors.stream()
                 .filter(cursor -> cursor.lastPulledSequence() != null && cursor.lastPulledSequence() >= 0)
+                .filter(cursor -> householdMemberIds.contains(cursor.ownerId()))
                 .toList();
 
         if (validCursors.isEmpty()) {
@@ -61,6 +54,9 @@ public class DefaultSyncChangeService implements SyncChangeService {
 
         for (SyncCursorQuery cursor : validCursors) {
             UUID ownerId = cursor.ownerId();
+
+            log.debug("Calling findChangesAfterBatch: ownerId={}, lastPulledSequence={}, pageQuery={}",
+                    ownerId, cursor.lastPulledSequence(), pageQuery);
 
             var page = syncChangeRepository.findChangesAfterBatch(
                     ownerId, cursor.lastPulledSequence(), pageQuery);
