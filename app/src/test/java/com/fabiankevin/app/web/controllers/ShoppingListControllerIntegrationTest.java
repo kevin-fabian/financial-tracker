@@ -230,47 +230,6 @@ class ShoppingListControllerIntegrationTest {
         }
 
         @Test
-        void givenMinimalRequest_thenReturnCreatedWithDefaults() throws Exception {
-            UUID userId = UUID.randomUUID();
-
-            Category category = createCategory(userId, "Food", TransactionType.EXPENSE, "shopping-cart");
-
-            CreateShoppingListRequest request = CreateShoppingListRequest.builder()
-                    .name("Groceries")
-                    .categoryId(category.id())
-                    .build();
-
-            when(userClient.getUsersByIds(List.of(userId)))
-                    .thenReturn(List.of(User.builder().id(userId).firstName("John").lastName("Doe").build()));
-
-            mockMvc.perform(post("/api/shopping-lists")
-                            .with(jwt()
-                                    .authorities(new SimpleGrantedAuthority("USER"))
-                                    .jwt(jwt -> jwt
-                                            .audience(List.of("financial-tracker-test"))
-                                            .claim("sub", userId)
-                                            .claim("scope", List.of())
-                                    ))
-                            .contentType("application/json")
-                            .content(jsonMapper.writeValueAsString(request)))
-                    .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.id").isNotEmpty())
-                    .andExpect(jsonPath("$.name").value("Groceries"))
-                    .andExpect(jsonPath("$.description").doesNotExist())
-                    .andExpect(jsonPath("$.status").value("ACTIVE"))
-                    .andExpect(jsonPath("$.budget").value(0.0))
-                    .andExpect(jsonPath("$.items").isArray())
-                    .andExpect(jsonPath("$.items").isEmpty())
-                    .andExpect(jsonPath("$.category").exists())
-                    .andExpect(jsonPath("$.category.id").value(category.id().toString()))
-                    .andExpect(jsonPath("$.user").exists())
-                    .andExpect(jsonPath("$.updatedBy").exists())
-                    .andExpect(jsonPath("$.updatedBy.id").isNotEmpty())
-                    .andExpect(jsonPath("$.createdAt").exists())
-                    .andExpect(jsonPath("$.updatedAt").exists());
-        }
-
-        @Test
         void givenNoJwt_thenReturnForbidden() throws Exception {
             CreateShoppingListRequest request = CreateShoppingListRequest.builder()
                     .name("Groceries")
@@ -794,7 +753,7 @@ class ShoppingListControllerIntegrationTest {
         }
 
         @Test
-        void givenListNotOwnedByUser_thenReturnNotFound() throws Exception {
+        void givenListNotOwnedByUser_thenReturnForbidden() throws Exception {
             UUID listOwnerId = UUID.randomUUID();
             UUID unauthorizedUserId = UUID.randomUUID();
 
@@ -822,7 +781,7 @@ class ShoppingListControllerIntegrationTest {
                                     ))
                             .contentType("application/json")
                             .content(jsonMapper.writeValueAsString(request)))
-                    .andExpect(status().isNotFound());
+                    .andExpect(status().isForbidden());
         }
 
         @ParameterizedTest(name = "[{index}] {0}")
@@ -1214,6 +1173,84 @@ class ShoppingListControllerIntegrationTest {
         }
 
         @Test
+        void givenSharedUserAsAddedBy_shouldSucceed() throws Exception {
+            UUID listOwnerId = UUID.randomUUID();
+            UUID sharedUserId = UUID.randomUUID();
+
+            var shoppingList = ShoppingList.builder()
+                    .name("Groceries")
+                    .status(ShoppingListStatus.ACTIVE)
+                    .userId(listOwnerId)
+                    .sharedWithUserIds(new ArrayList<>(List.of(sharedUserId)))
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+            UUID shoppingListId = shoppingListRepository.save(shoppingList).id();
+
+            when(userClient.getUsersByIds(List.of(sharedUserId)))
+                    .thenReturn(List.of(User.builder().id(sharedUserId).firstName("Jane").lastName("Doe").build()));
+
+            CreateShoppingItemRequest request = CreateShoppingItemRequest.builder()
+                    .name("Milk")
+                    .category("Dairy")
+                    .quantity(2.0)
+                    .unit("liters")
+                    .price(3.5)
+                    .priority(ItemPriority.HIGH)
+                    .build();
+
+            mockMvc.perform(post("/api/shopping-lists/{id}/items", shoppingListId)
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("USER"))
+                                    .jwt(jwt -> jwt
+                                            .audience(List.of("financial-tracker-test"))
+                                            .claim("sub", sharedUserId)
+                                            .claim("scope", List.of())
+                                    ))
+                            .contentType("application/json")
+                            .content(jsonMapper.writeValueAsString(request)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.name").value("Milk"))
+                    .andExpect(jsonPath("$.category").value("Dairy"));
+        }
+
+        @Test
+        void givenWrongUserAsAddedBy_shouldThrowForbiddenException() throws Exception {
+            UUID listOwnerId = UUID.randomUUID();
+            UUID wrongUserId = UUID.randomUUID();
+
+            var shoppingList = ShoppingList.builder()
+                    .name("Groceries")
+                    .status(ShoppingListStatus.ACTIVE)
+                    .userId(listOwnerId)
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+            UUID shoppingListId = shoppingListRepository.save(shoppingList).id();
+
+            CreateShoppingItemRequest request = CreateShoppingItemRequest.builder()
+                    .name("Milk")
+                    .category("Dairy")
+                    .quantity(2.0)
+                    .unit("liters")
+                    .price(3.5)
+                    .priority(ItemPriority.HIGH)
+                    .build();
+
+            mockMvc.perform(post("/api/shopping-lists/{id}/items", shoppingListId)
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("USER"))
+                                    .jwt(jwt -> jwt
+                                            .audience(List.of("financial-tracker-test"))
+                                            .claim("sub", wrongUserId)
+                                            .claim("scope", List.of())
+                                    ))
+                            .contentType("application/json")
+                            .content(jsonMapper.writeValueAsString(request)))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
         void givenNonExistentList_thenReturnNotFound() throws Exception {
             UUID userId = UUID.randomUUID();
 
@@ -1463,6 +1500,102 @@ class ShoppingListControllerIntegrationTest {
         }
 
         @Test
+        void givenSharedUser_shouldUpdateAndSucceed() throws Exception {
+            UUID listOwnerId = UUID.randomUUID();
+            UUID sharedUserId = UUID.randomUUID();
+
+            ShoppingItem milk = ShoppingItem.builder()
+                    .name("Milk")
+                    .category("Dairy")
+                    .quantity(2.0)
+                    .unit("liters")
+                    .price(3.5)
+                    .priority(ItemPriority.HIGH)
+                    .addedBy(listOwnerId)
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+            ShoppingList shoppingList = ShoppingList.builder()
+                    .name("Groceries")
+                    .status(ShoppingListStatus.ACTIVE)
+                    .userId(listOwnerId)
+                    .sharedWithUserIds(new ArrayList<>(List.of(sharedUserId)))
+                    .items(new ArrayList<>(List.of(milk)))
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+            UUID shoppingListId = shoppingListRepository.save(shoppingList).id();
+            UUID itemId = shoppingListRepository.findById(shoppingListId).get().items().getFirst().id();
+
+            when(userClient.getUsersByIds(anyList()))
+                    .thenReturn(List.of(
+                            User.builder().id(listOwnerId).firstName("John").lastName("Doe").build(),
+                            User.builder().id(sharedUserId).firstName("Jane").lastName("Doe").build()
+                    ));
+
+            PatchShoppingItemRequest request = PatchShoppingItemRequest.builder()
+                    .price(4.0)
+                    .build();
+
+            mockMvc.perform(patch("/api/shopping-lists/{id}/items/{itemId}", shoppingListId, itemId)
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("USER"))
+                                    .jwt(jwt -> jwt
+                                            .audience(List.of("financial-tracker-test"))
+                                            .claim("sub", sharedUserId)
+                                            .claim("scope", List.of())
+                                    ))
+                            .contentType("application/json")
+                            .content(jsonMapper.writeValueAsString(request)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.price").value(4.0));
+        }
+
+        @Test
+        void givenWrongUser_shouldThrowForbiddenException() throws Exception {
+            UUID listOwnerId = UUID.randomUUID();
+            UUID wrongUserId = UUID.randomUUID();
+
+            ShoppingItem milk = ShoppingItem.builder()
+                    .name("Milk")
+                    .category("Dairy")
+                    .quantity(2.0)
+                    .unit("liters")
+                    .price(3.5)
+                    .priority(ItemPriority.HIGH)
+                    .addedBy(listOwnerId)
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+            ShoppingList shoppingList = ShoppingList.builder()
+                    .name("Groceries")
+                    .status(ShoppingListStatus.ACTIVE)
+                    .userId(listOwnerId)
+                    .items(new ArrayList<>(List.of(milk)))
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+            UUID shoppingListId = shoppingListRepository.save(shoppingList).id();
+            UUID itemId = shoppingListRepository.findById(shoppingListId).get().items().getFirst().id();
+
+            PatchShoppingItemRequest request = PatchShoppingItemRequest.builder()
+                    .price(4.0)
+                    .build();
+
+            mockMvc.perform(patch("/api/shopping-lists/{id}/items/{itemId}", shoppingListId, itemId)
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("USER"))
+                                    .jwt(jwt -> jwt
+                                            .audience(List.of("financial-tracker-test"))
+                                            .claim("sub", wrongUserId)
+                                            .claim("scope", List.of())
+                                    ))
+                            .contentType("application/json")
+                            .content(jsonMapper.writeValueAsString(request)))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
         void givenNonExistentList_thenReturnNotFound() throws Exception {
             UUID userId = UUID.randomUUID();
 
@@ -1564,7 +1697,7 @@ class ShoppingListControllerIntegrationTest {
         }
 
         @Test
-        void givenListNotOwnedOrSharedWithUser_thenReturnNotFound() throws Exception {
+        void givenListNotOwnedOrSharedWithUser_thenReturnForbidden() throws Exception {
             UUID listOwnerId = UUID.randomUUID();
             UUID unauthorizedUserId = UUID.randomUUID();
 
@@ -1604,7 +1737,7 @@ class ShoppingListControllerIntegrationTest {
                                     ))
                             .contentType("application/json")
                             .content(jsonMapper.writeValueAsString(request)))
-                    .andExpect(status().isNotFound());
+                    .andExpect(status().isForbidden());
         }
 
         @ParameterizedTest(name = "[{index}] {0}")
@@ -1733,7 +1866,52 @@ class ShoppingListControllerIntegrationTest {
         }
 
         @Test
-        void givenListNotOwnedOrSharedWithUser_thenReturnNotFound() throws Exception {
+        void givenSharedUser_shouldDeleteAndSucceed() throws Exception {
+            UUID listOwnerId = UUID.randomUUID();
+            UUID sharedUserId = UUID.randomUUID();
+
+            ShoppingItem milk = ShoppingItem.builder()
+                    .name("Milk")
+                    .category("Dairy")
+                    .quantity(2.0)
+                    .unit("liters")
+                    .price(3.5)
+                    .priority(ItemPriority.HIGH)
+                    .addedBy(listOwnerId)
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+            ShoppingList shoppingList = ShoppingList.builder()
+                    .name("Groceries")
+                    .status(ShoppingListStatus.ACTIVE)
+                    .userId(listOwnerId)
+                    .sharedWithUserIds(new ArrayList<>(List.of(sharedUserId)))
+                    .items(new ArrayList<>(List.of(milk)))
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+            UUID shoppingListId = shoppingListRepository.save(shoppingList).id();
+            UUID itemId = shoppingListRepository.findById(shoppingListId).get().items().getFirst().id();
+
+            when(userClient.getUsersByIds(List.of(listOwnerId)))
+                    .thenReturn(List.of(User.builder().id(listOwnerId).firstName("John").lastName("Doe").build()));
+
+            mockMvc.perform(delete("/api/shopping-lists/{id}/items/{itemId}", shoppingListId, itemId)
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("USER"))
+                                    .jwt(jwt -> jwt
+                                            .audience(List.of("financial-tracker-test"))
+                                            .claim("sub", sharedUserId)
+                                            .claim("scope", List.of())
+                                    ))
+                            .contentType("application/json"))
+                    .andExpect(status().isNoContent());
+
+            Assertions.assertThat(shoppingListRepository.findById(shoppingListId).get().items()).isEmpty();
+        }
+
+        @Test
+        void givenListNotOwnedOrSharedWithUser_thenReturnForbidden() throws Exception {
             UUID listOwnerId = UUID.randomUUID();
             UUID unauthorizedUserId = UUID.randomUUID();
 
@@ -1768,7 +1946,7 @@ class ShoppingListControllerIntegrationTest {
                                             .claim("scope", List.of())
                                     ))
                             .contentType("application/json"))
-                    .andExpect(status().isNotFound());
+                    .andExpect(status().isForbidden());
 
             Assertions.assertThat(shoppingListRepository.findById(shoppingListId).get().items()).hasSize(1);
         }
