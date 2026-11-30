@@ -37,7 +37,8 @@ public class AppConfig {
             HouseholdRepository householdRepository,
             EventPublisher transactionEventPublisher,
             @Value("${transaction.daily-limit:100}") int dailyTransactionLimit,
-            UserClient userClient) {
+            UserClient userClient,
+            HouseholdService householdService) {
         return new DefaultTransactionService(
                 accountRepository,
                 categoryRepository,
@@ -46,6 +47,7 @@ public class AppConfig {
                 householdRepository,
                 transactionEventPublisher,
                 dailyTransactionLimit,
-                userClient);
+                userClient,
+                householdService);
     }
 }

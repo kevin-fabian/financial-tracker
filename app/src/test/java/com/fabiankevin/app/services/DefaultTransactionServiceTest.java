@@ -11,6 +11,7 @@ import com.fabiankevin.app.events.EventPublisher;
 import com.fabiankevin.app.events.dtos.TransactionEventPayload;
 import com.fabiankevin.app.exceptions.InvalidAmountException;
 import com.fabiankevin.app.exceptions.TransactionNotFoundException;
+import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.Page;
 import com.fabiankevin.app.models.SummaryPoint;
 import com.fabiankevin.app.models.SummarySeries;
@@ -49,6 +50,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -70,6 +73,8 @@ class DefaultTransactionServiceTest {
     private EventPublisher eventPublisher;
     @Mock
     private UserClient userClient;
+    @Mock
+    private HouseholdService householdService;
     private DefaultTransactionService transactionService;
 
     @BeforeEach
@@ -84,7 +89,8 @@ class DefaultTransactionServiceTest {
                 householdRepository,
                 eventPublisher,
                 100,
-                userClient
+                userClient,
+                householdService
         );
     }
 
@@ -373,6 +379,7 @@ class DefaultTransactionServiceTest {
                 .build();
 
         when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(existing));
+        doNothing().when(householdService).validateHouseholdAccess(userId, userId);
         when(accountRepository.findById(newAccountId)).thenReturn(Optional.of(Account.builder().id(newAccountId).user(User.of(userId)).name("NEW").currency(Currency.getInstance("PHP")).build()));
         when(categoryRepository.findById(newCategoryId)).thenReturn(Optional.of(Category.builder().id(newCategoryId).type(TransactionType.EXPENSE).userId(userId).name("NEWCAT").build()));
         when(transactionRepository.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -385,6 +392,7 @@ class DefaultTransactionServiceTest {
 
         assertEquals("updated", updated.description());
         verify(transactionRepository, times(1)).findById(transactionId);
+        verify(householdService, times(1)).validateHouseholdAccess(userId, userId);
         verify(accountRepository, times(1)).findById(newAccountId);
         verify(categoryRepository, times(1)).findById(newCategoryId);
         verify(transactionRepository, times(1)).update(any());
@@ -410,7 +418,45 @@ class DefaultTransactionServiceTest {
 
         assertThrows(TransactionNotFoundException.class, () -> transactionService.patchTransaction(command));
         verify(transactionRepository, times(1)).findById(transactionId);
+        verify(householdService, never()).validateHouseholdAccess(any(), any());
         verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    void patchTransaction_givenUserNotInAccountOwnerHousehold_thenThrowsForbiddenException() {
+        UUID userId = UUID.randomUUID();
+        UUID otherUserId = UUID.randomUUID();
+        UUID transactionId = UUID.randomUUID();
+
+        Transaction existing = Transaction.builder()
+                .id(transactionId)
+                .account(Account.builder().id(UUID.randomUUID()).user(User.of(otherUserId)).name("GCASH").currency(Currency.getInstance("PHP")).build())
+                .category(Category.builder().id(UUID.randomUUID()).type(TransactionType.EXPENSE).userId(otherUserId).name("FOOD").build())
+                .type(TransactionType.EXPENSE)
+                .amount(100)
+                .description("old")
+                .transactionDate(LocalDate.now())
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
+                .addedBy(User.of(otherUserId))
+                .updatedBy(User.of(otherUserId))
+                .build();
+
+        PatchTransactionCommand command = PatchTransactionCommand.builder()
+                .id(transactionId)
+                .description("updated")
+                .userId(userId)
+                .build();
+
+        when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(existing));
+        doThrow(new ForbiddenException("User is not a member of the household that owns this resource"))
+                .when(householdService).validateHouseholdAccess(userId, otherUserId);
+
+        assertThrows(ForbiddenException.class, () -> transactionService.patchTransaction(command));
+        verify(transactionRepository, times(1)).findById(transactionId);
+        verify(householdService, times(1)).validateHouseholdAccess(userId, otherUserId);
+        verify(accountRepository, never()).findById(any());
+        verify(transactionRepository, never()).update(any());
     }
 
     @Nested
@@ -436,6 +482,7 @@ class DefaultTransactionServiceTest {
                     .build();
 
             when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(existing));
+            doNothing().when(householdService).validateHouseholdAccess(userId, userId);
             when(transactionRepository.deleteByIdAndUserId(transactionId, userId)).thenReturn(1);
             Household household = mock(Household.class);
             when(household.id()).thenReturn(partyId);
@@ -444,6 +491,7 @@ class DefaultTransactionServiceTest {
             transactionService.deleteTransaction(transactionId, userId);
 
             verify(transactionRepository, times(1)).findById(transactionId);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, userId);
             verify(transactionRepository, times(1)).deleteByIdAndUserId(transactionId, userId);
             verify(transactionRepository, never()).deleteByIdAndAddedBy(any(), any());
             verify(householdRepository, times(1)).findByUserId(userId);
@@ -473,12 +521,14 @@ class DefaultTransactionServiceTest {
                     .build();
 
             when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(existing));
+            doNothing().when(householdService).validateHouseholdAccess(userId, userId);
             when(transactionRepository.deleteByIdAndUserId(transactionId, userId)).thenReturn(1);
             when(householdRepository.findByUserId(userId)).thenReturn(Optional.empty());
 
             transactionService.deleteTransaction(transactionId, userId);
 
             verify(transactionRepository, times(1)).findById(transactionId);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, userId);
             verify(transactionRepository, times(1)).deleteByIdAndUserId(transactionId, userId);
             verify(transactionRepository, never()).deleteByIdAndAddedBy(any(), any());
             verify(householdRepository, times(1)).findByUserId(userId);
@@ -494,6 +544,7 @@ class DefaultTransactionServiceTest {
 
             assertThrows(TransactionNotFoundException.class, () -> transactionService.deleteTransaction(transactionId, userId));
             verify(transactionRepository, times(1)).findById(transactionId);
+            verify(householdService, never()).validateHouseholdAccess(any(), any());
             verify(transactionRepository, never()).deleteByIdAndUserId(any(), any());
             verify(eventPublisher, never()).publish(any(), any());
         }
@@ -520,6 +571,7 @@ class DefaultTransactionServiceTest {
                     .build();
 
             when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(transaction));
+            doNothing().when(householdService).validateHouseholdAccess(userId, otherUserId);
             when(transactionRepository.deleteByIdAndAddedBy(transactionId, userId)).thenReturn(1);
             Household household = mock(Household.class);
             when(household.id()).thenReturn(partyId);
@@ -528,6 +580,7 @@ class DefaultTransactionServiceTest {
             transactionService.deleteTransaction(transactionId, userId);
 
             verify(transactionRepository, times(1)).findById(transactionId);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, otherUserId);
             verify(transactionRepository, times(1)).deleteByIdAndAddedBy(transactionId, userId);
             verify(householdRepository, times(1)).findByUserId(userId);
             verify(eventPublisher, times(1)).publish(eq(partyId), argThat(payload ->
@@ -557,9 +610,12 @@ class DefaultTransactionServiceTest {
                     .build();
 
             when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(otherTransaction));
+            doThrow(new ForbiddenException("User is not a member of the household that owns this resource"))
+                    .when(householdService).validateHouseholdAccess(userId, otherUserId);
 
-            assertThrows(TransactionNotFoundException.class, () -> transactionService.deleteTransaction(transactionId, userId));
+            assertThrows(ForbiddenException.class, () -> transactionService.deleteTransaction(transactionId, userId));
             verify(transactionRepository, times(1)).findById(transactionId);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, otherUserId);
             verify(transactionRepository, never()).deleteByIdAndUserId(any(), any());
             verify(transactionRepository, never()).deleteByIdAndAddedBy(any(), any());
             verify(eventPublisher, never()).publish(any(), any());

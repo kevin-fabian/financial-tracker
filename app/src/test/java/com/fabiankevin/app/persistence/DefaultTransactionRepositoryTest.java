@@ -110,7 +110,8 @@ class DefaultTransactionRepositoryTest {
                 TransactionRepository transactionRepository,
                 HouseholdRepository householdRepository,
                 UserClient userClient,
-                DefaultHouseholdEventPublisher defaultHouseholdEventPublisher) {
+                DefaultHouseholdEventPublisher defaultHouseholdEventPublisher,
+                HouseholdService householdService) {
             return new DefaultTransactionService(
                     accountRepository,
                     categoryRepository,
@@ -119,7 +120,8 @@ class DefaultTransactionRepositoryTest {
                     householdRepository,
                     defaultHouseholdEventPublisher,
                     100,
-                    userClient);
+                    userClient,
+                    householdService);
         }
     }
 

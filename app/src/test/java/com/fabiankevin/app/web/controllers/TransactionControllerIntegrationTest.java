@@ -1504,6 +1504,73 @@ class TransactionControllerIntegrationTest {
                     .andExpect(jsonPath("$.updatedBy.firstName").value("John"))
                     .andExpect(jsonPath("$.updatedBy.lastName").value("Doe"));
         }
+
+        @Test
+        void givenTransactionOwnedByUserA_whenUserBPatchesInSameHousehold_thenReturnOk() throws Exception {
+            UUID userA = UUID.randomUUID();
+            UUID userB = UUID.randomUUID();
+
+            // Set up user mocks for household invitation flow
+            User userAMock = User.builder().id(userA).firstName("Alice").lastName("Smith").build();
+            User userBMock = User.builder().id(userB).firstName("Bob").lastName("Jones").build();
+            when(userClient.getUserByEmail("userb@example.com")).thenReturn(userBMock);
+            when(userClient.getUsersByIds(any())).thenReturn(List.of(userAMock, userBMock));
+
+            // userA and userB are in the same household
+            HouseholdResponse householdResponse = householdHelper.createHouseHold(userA);
+            householdHelper.inviteAndAccept(householdResponse.id(), userA, userB, "userb@example.com");
+
+            // Create account and category for userA, create transaction
+            Account userAAccount = accountService.createAccount(
+                    CreateAccountCommand.builder()
+                            .name("UserA Wallet")
+                            .userId(userA)
+                            .currency(Currency.getInstance("PHP"))
+                            .type(E_WALLET)
+                            .build()
+            ).account();
+
+            Category userACategory = categoryService.createCategory(
+                    CreateCategoryCommand.builder()
+                            .name("FOOD")
+                            .type(TransactionType.EXPENSE)
+                            .userId(userA)
+                            .build()
+            );
+
+            when(userClient.getUsersByIds(any())).thenReturn(List.of(userAMock));
+
+            Transaction created = transactionService.addTransaction(
+                    AddTransactionCommand.builder()
+                            .amount(200)
+                            .description("Lunch")
+                            .transactionDate(LocalDate.of(2026, 3, 15))
+                            .categoryId(userACategory.id())
+                            .accountId(userAAccount.id())
+                            .userId(userA)
+                            .build()
+            );
+
+            // userB (same household) patches userA's transaction → should succeed
+            PatchTransactionRequest patchRequest = PatchTransactionRequest.builder()
+                    .amount(250.0)
+                    .description("Modified by userB")
+                    .build();
+
+            mockMvc.perform(patch("/api/transactions/" + created.id())
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("USER"))
+                                    .jwt(jwt -> jwt
+                                            .audience(List.of("financial-tracker-test"))
+                                            .claim("sub", userB)
+                                            .claim("scope", List.of())))
+                            .contentType("application/json")
+                            .content(jsonMapper.writeValueAsString(patchRequest)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(created.id().toString()))
+                    .andExpect(jsonPath("$.amount.value").value(250.0))
+                    .andExpect(jsonPath("$.description").value("Modified by userB"));
+        }
     }
 
     @Nested
@@ -1570,6 +1637,75 @@ class TransactionControllerIntegrationTest {
                                             .claim("scope", List.of())
                                     )))
                     .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void givenTransactionOwnedByUserA_whenUserBDeletesInSameHousehold_thenReturnNoContent() throws Exception {
+            UUID userA = UUID.randomUUID();
+            UUID userB = UUID.randomUUID();
+
+            // Set up user mocks for household invitation flow
+            User userAMock = User.builder().id(userA).firstName("Alice").lastName("Smith").build();
+            User userBMock = User.builder().id(userB).firstName("Bob").lastName("Jones").build();
+            when(userClient.getUserByEmail("userb2@example.com")).thenReturn(userBMock);
+            when(userClient.getUsersByIds(any())).thenReturn(List.of(userAMock, userBMock));
+
+            // userA and userB are in the same household
+            HouseholdResponse householdResponse = householdHelper.createHouseHold(userA);
+            householdHelper.inviteAndAccept(householdResponse.id(), userA, userB, "userb2@example.com");
+
+            // Create account and category for userA, create transaction
+            Account userAAccount = accountService.createAccount(
+                    CreateAccountCommand.builder()
+                            .name("UserA Wallet")
+                            .userId(userA)
+                            .currency(Currency.getInstance("PHP"))
+                            .type(E_WALLET)
+                            .build()
+            ).account();
+
+            // userB needs a category (addTransaction requires category belongs to adding user)
+            Category userBCategory = categoryService.createCategory(
+                    CreateCategoryCommand.builder()
+                            .name("FOOD")
+                            .type(TransactionType.EXPENSE)
+                            .userId(userB)
+                            .build()
+            );
+
+            when(userClient.getUsersByIds(any())).thenReturn(List.of(userBMock));
+
+            // userB creates the transaction (so userB is addedBy, account belongs to userA)
+            Transaction created = transactionService.addTransaction(
+                    AddTransactionCommand.builder()
+                            .amount(300)
+                            .description("Dinner")
+                            .transactionDate(LocalDate.of(2026, 4, 1))
+                            .categoryId(userBCategory.id())
+                            .accountId(userAAccount.id())
+                            .userId(userB)
+                            .build()
+            );
+
+            // Verify transaction exists before deletion attempt
+            org.junit.jupiter.api.Assertions.assertNotNull(
+                    transactionRepository.findById(created.id()).orElse(null),
+                    "Transaction should exist before deletion attempt");
+
+            // userB (same household) deletes the transaction they added (account owned by userA) → should succeed
+            mockMvc.perform(delete("/api/transactions/" + created.id())
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("USER"))
+                                    .jwt(jwt -> jwt
+                                            .audience(List.of("financial-tracker-test"))
+                                            .claim("sub", userB)
+                                            .claim("scope", List.of()))))
+                    .andExpect(status().isNoContent());
+
+            // Verify transaction is actually deleted
+            org.junit.jupiter.api.Assertions.assertNull(
+                    transactionRepository.findById(created.id()).orElse(null),
+                    "Transaction should be deleted after successful deletion attempt");
         }
     }
 

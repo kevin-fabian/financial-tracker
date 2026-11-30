@@ -53,6 +53,7 @@ public class DefaultTransactionService implements TransactionService {
     private final EventPublisher transactionEventPublisher;
     private final int dailyTransactionLimit;
     private final UserClient userClient;
+    private final HouseholdService householdService;
 
     public DefaultTransactionService(
             AccountRepository accountRepository,
@@ -62,7 +63,8 @@ public class DefaultTransactionService implements TransactionService {
             HouseholdRepository householdRepository,
             EventPublisher transactionEventPublisher,
             int dailyTransactionLimit,
-            UserClient userClient) {
+            UserClient userClient,
+            HouseholdService householdService) {
         this.accountRepository = accountRepository;
         this.categoryRepository = categoryRepository;
         this.transactionRepository = transactionRepository;
@@ -75,14 +77,16 @@ public class DefaultTransactionService implements TransactionService {
         this.transactionEventPublisher = transactionEventPublisher;
         this.dailyTransactionLimit = dailyTransactionLimit;
         this.userClient = userClient;
+        this.householdService = householdService;
     }
 
     @Transactional
     @Override
     public void deleteTransaction(UUID transactionId, UUID userId) {
         Transaction existing = transactionRepository.findById(transactionId)
-                .filter(t -> t.account().user().id().equals(userId) || t.addedBy().id().equals(userId))
                 .orElseThrow(TransactionNotFoundException::new);
+
+        householdService.validateHouseholdAccess(userId, existing.account().user().id());
 
         householdRepository.findByUserId(userId).ifPresent(household ->
                 transactionEventPublisher.publish(household.id(), new TransactionEventPayload(
@@ -223,6 +227,8 @@ public class DefaultTransactionService implements TransactionService {
 
         Transaction existing = transactionRepository.findById(id)
                 .orElseThrow(TransactionNotFoundException::new);
+
+        householdService.validateHouseholdAccess(userId, existing.account().user().id());
 
         if (command.amount() != null && command.amount() <= 0) {
             throw new InvalidAmountException("amount must be greater than zero");
