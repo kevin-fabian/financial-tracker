@@ -37,7 +37,7 @@ public class BudgetController {
     private final BudgetService budgetService;
 
     public BudgetController(
-            @Qualifier("syncChangeAwareBudgetService")
+            @Qualifier("eventAwareBudgetService")
             BudgetService budgetService) {
         this.budgetService = budgetService;
     }

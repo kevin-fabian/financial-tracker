@@ -31,4 +31,14 @@ public class WebsocketEventPublisherConfig {
     public DefautlUserEventPublisher shoppingListEventPublisher() {
         return new DefautlUserEventPublisher(template, "/queue/shopping-lists");
     }
+
+    @Bean
+    public DefaultHouseholdEventPublisher budgetEventPublisher() {
+        return new DefaultHouseholdEventPublisher(template, "/topic/households/%s/budgets");
+    }
+
+    @Bean
+    public DefaultHouseholdEventPublisher recurringTransactionEventPublisher() {
+        return new DefaultHouseholdEventPublisher(template, "/topic/households/%s/recurring-transactions");
+    }
 }

@@ -14,7 +14,7 @@ public class TemporaryScheduler {
     private final RecurringTransactionService recurringTransactionService;
 
     public TemporaryScheduler(
-            @Qualifier("syncChangeAwareRecurringTransactionService")
+            @Qualifier("eventAwareRecurringTransactionService")
             RecurringTransactionService recurringTransactionService) {
         this.recurringTransactionService = recurringTransactionService;
     }

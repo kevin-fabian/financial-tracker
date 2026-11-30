@@ -34,7 +34,7 @@ public class RecurringTransactionController {
     private final RecurringTransactionService recurringTransactionService;
 
     public RecurringTransactionController(
-            @Qualifier("syncChangeAwareRecurringTransactionService")
+            @Qualifier("eventAwareRecurringTransactionService")
             RecurringTransactionService recurringTransactionService) {
         this.recurringTransactionService = recurringTransactionService;
     }
