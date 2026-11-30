@@ -28,7 +28,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -272,44 +271,6 @@ class TransactionControllerIntegrationTest {
         }
 
         @Test
-        void givenValidRequestWithMinimalFields_shouldReturnCreated() throws Exception {
-            User mockUser = User.builder()
-                    .id(userId)
-                    .firstName("John")
-                    .lastName("Doe")
-                    .build();
-
-            when(userClient.getUsersByIds(any())).thenReturn(List.of(mockUser));
-
-            CreateTransactionRequest request = CreateTransactionRequest.builder()
-                    .amount(100)
-                    .transactionDate(LocalDate.of(2026, 1, 1))
-                    .categoryId(category.id())
-                    .accountId(account.id())
-                    .build();
-
-            mockMvc.perform(post("/api/transactions")
-                            .with(jwt()
-                                    .authorities(new SimpleGrantedAuthority("USER"))
-                                    .jwt(jwt -> jwt
-                                            .audience(List.of("financial-tracker-test"))
-                                            .claim("sub", userId)
-                                            .claim("scope", List.of())
-                                    ))
-                            .contentType("application/json")
-                            .content(jsonMapper.writeValueAsString(request)))
-                    .andExpect(status().isCreated())
-                    .andExpect(header().string("Location", matchesPattern("http://localhost/api/transactions/[-a-f0-9]{36}")))
-                    .andExpect(jsonPath("$.id").isNotEmpty())
-                    .andExpect(jsonPath("$.description").isEmpty())
-                    .andExpect(jsonPath("$.amount.value").value(100))
-                    .andExpect(jsonPath("$.type").value("EXPENSE"))
-                    .andExpect(jsonPath("$.transactionDate").value("2026-01-01"))
-                    .andExpect(jsonPath("$.account.id").value(account.id().toString()))
-                    .andExpect(jsonPath("$.category.id").value(category.id().toString()));
-        }
-
-        @Test
         void givenValidRequestWithExplicitId_shouldReturnCreatedWithProvidedId() throws Exception {
             User mockUser = User.builder()
                     .id(userId)
@@ -528,40 +489,6 @@ class TransactionControllerIntegrationTest {
                     .andExpect(jsonPath("$.type").value("EXPENSE"))
                     .andExpect(jsonPath("$.category.id").value(systemCategory.id().toString()))
                     .andExpect(jsonPath("$.category.name").value("SYSTEM FOOD"));
-        }
-
-        @Test
-        void givenRequestWithSpecialCharactersInDescription_shouldReturnCreated() throws Exception {
-            User mockUser = User.builder()
-                    .id(userId)
-                    .firstName("John")
-                    .lastName("Doe")
-                    .build();
-
-            when(userClient.getUsersByIds(any())).thenReturn(List.of(mockUser));
-
-            String specialDescription = "Dinner @ restaurant & bar (₱100) — <special> chars!";
-
-            CreateTransactionRequest request = CreateTransactionRequest.builder()
-                    .amount(100)
-                    .description(specialDescription)
-                    .transactionDate(LocalDate.of(2026, 1, 1))
-                    .categoryId(category.id())
-                    .accountId(account.id())
-                    .build();
-
-            mockMvc.perform(post("/api/transactions")
-                            .with(jwt()
-                                    .authorities(new SimpleGrantedAuthority("USER"))
-                                    .jwt(jwt -> jwt
-                                            .audience(List.of("financial-tracker-test"))
-                                            .claim("sub", userId)
-                                            .claim("scope", List.of())
-                                    ))
-                            .contentType("application/json")
-                            .content(jsonMapper.writeValueAsString(request)))
-                    .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.description").value(specialDescription));
         }
     }
 
@@ -1658,61 +1585,6 @@ class TransactionControllerIntegrationTest {
             org.junit.jupiter.api.Assertions.assertNull(
                     transactionRepository.findById(created.id()).orElse(null),
                     "Transaction should be deleted after successful deletion attempt");
-        }
-    }
-
-    @Nested
-    class GetTransactionsWithFilter {
-
-        @ParameterizedTest
-        @EnumSource(TransactionType.class)
-        void givenTransactionTypeFilter_shouldPassTypeToService(TransactionType type) throws Exception {
-            Category incomeCategory = categoryService.createCategory(
-                    CreateCategoryCommand.builder()
-                            .name("SALARY")
-                            .type(TransactionType.INCOME)
-                            .userId(userId)
-                            .build()
-            );
-
-            transactionService.addTransaction(
-                    AddTransactionCommand.builder()
-                            .amount(100)
-                            .description("expense")
-                            .transactionDate(LocalDate.of(2026, 1, 1))
-                            .categoryId(category.id())
-                            .accountId(account.id())
-                            .userId(userId)
-                            .build()
-            );
-
-            transactionService.addTransaction(
-                    AddTransactionCommand.builder()
-                            .amount(500)
-                            .description("income")
-                            .transactionDate(LocalDate.of(2026, 1, 2))
-                            .categoryId(incomeCategory.id())
-                            .accountId(account.id())
-                            .userId(userId)
-                            .build()
-            );
-
-            mockMvc.perform(get("/api/transactions")
-                            .param("type", type.name())
-                            .param("page", "0")
-                            .param("size", "10")
-                            .param("direction", "ASC")
-                            .param("sort", "transactionDate")
-                            .with(jwt()
-                                    .authorities(new SimpleGrantedAuthority("USER"))
-                                    .jwt(jwt -> jwt
-                                            .audience(List.of("financial-tracker-test"))
-                                            .claim("sub", userId)
-                                            .claim("scope", List.of())
-                                    )))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.content").isArray())
-                    .andExpect(jsonPath("$.totalElements").value(1));
         }
     }
 

@@ -34,6 +34,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -151,6 +152,8 @@ public class DefaultShoppingListService implements ShoppingListService {
         ShoppingList existing = shoppingListRepository.findById(command.shoppingListId())
                 .orElseThrow(ShoppingListNotFoundException::new);
 
+        requireAccess(existing, command.addedBy());
+
         Instant now = Instant.now();
         ShoppingItem item = ShoppingItem.builder()
                 .id(command.id() != null ? command.id() : UUID.randomUUID())
@@ -247,11 +250,9 @@ public class DefaultShoppingListService implements ShoppingListService {
     public void deleteShoppingItem(DeleteShoppingItemCommand command) {
         ShoppingList existing = shoppingListRepository.findById(command.shoppingListId())
                 .orElseThrow(ShoppingListNotFoundException::new);
-        UUID itemId = command.itemId();
 
-        if (!existing.userId().equals(command.userId())) {
-            throw new ShoppingListNotFoundException();
-        }
+        requireAccess(existing, command.userId());
+        UUID itemId = command.itemId();
 
         if (!existing.removeItem(command.itemId())) {
             throw new ShoppingItemNotFoundException();
@@ -350,7 +351,7 @@ public class DefaultShoppingListService implements ShoppingListService {
     }
 
     private ShoppingListSummary toSummary(ShoppingList shoppingList) {
-        Set<UUID> userIds = new java.util.HashSet<>();
+        Set<UUID> userIds = new HashSet<>();
         shoppingList.items().forEach(item -> userIds.add(item.addedBy()));
         userIds.add(shoppingList.userId());
         Map<UUID, User> usersById = userClient.getUsersByIds(new ArrayList<>(userIds)).stream()
