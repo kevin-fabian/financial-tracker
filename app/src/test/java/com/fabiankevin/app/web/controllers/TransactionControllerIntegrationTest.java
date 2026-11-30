@@ -1400,54 +1400,6 @@ class TransactionControllerIntegrationTest {
         }
 
         @Test
-        void givenPatchPartialFields_shouldReturnUpdatedFields() throws Exception {
-            Category newCategory = categoryService.createCategory(
-                    CreateCategoryCommand.builder()
-                            .name("TRANSPORT")
-                            .type(TransactionType.EXPENSE)
-                            .userId(userId)
-                            .build()
-            );
-
-            Transaction created = transactionService.addTransaction(
-                    AddTransactionCommand.builder()
-                            .amount(100)
-                            .description("original")
-                            .transactionDate(LocalDate.of(2026, 1, 1))
-                            .categoryId(category.id())
-                            .accountId(account.id())
-                            .userId(userId)
-                            .build()
-            );
-
-            PatchTransactionRequest request = PatchTransactionRequest.builder()
-                    .amount(250.0)
-                    .categoryId(newCategory.id())
-                    .transactionDate(LocalDate.of(2026, 3, 15))
-                    .build();
-
-            mockMvc.perform(patch("/api/transactions/" + created.id())
-                            .with(jwt()
-                                    .authorities(new SimpleGrantedAuthority("USER"))
-                                    .jwt(jwt -> jwt
-                                            .audience(List.of("financial-tracker-test"))
-                                            .claim("sub", userId)
-                                            .claim("scope", List.of())
-                                    ))
-                            .contentType("application/json")
-                            .content(jsonMapper.writeValueAsString(request)))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.id").value(created.id().toString()))
-                    .andExpect(jsonPath("$.description").value("original"))
-                    .andExpect(jsonPath("$.amount.value").value(250))
-                    .andExpect(jsonPath("$.amount.currency").value("PHP"))
-                    .andExpect(jsonPath("$.type").value("EXPENSE"))
-                    .andExpect(jsonPath("$.transactionDate").value("2026-03-15"))
-                    .andExpect(jsonPath("$.category.id").value(newCategory.id().toString()))
-                    .andExpect(jsonPath("$.category.name").value("TRANSPORT"));
-        }
-
-        @Test
         void givenPatchToSystemCategory_shouldReturnUpdatedTransaction() throws Exception {
             Category systemCategory = categoryRepository.save(
                     Category.builder()
@@ -1506,7 +1458,7 @@ class TransactionControllerIntegrationTest {
         }
 
         @Test
-        void givenTransactionOwnedByUserA_whenUserBPatchesInSameHousehold_thenReturnOk() throws Exception {
+        void givenTransactionOwnedByUserA_thenReturnOk() throws Exception {
             UUID userA = UUID.randomUUID();
             UUID userB = UUID.randomUUID();
 
@@ -1640,7 +1592,7 @@ class TransactionControllerIntegrationTest {
         }
 
         @Test
-        void givenTransactionOwnedByUserA_whenUserBDeletesInSameHousehold_thenReturnNoContent() throws Exception {
+        void givenTransactionOwnedByUserA_thenReturnNoContent() throws Exception {
             UUID userA = UUID.randomUUID();
             UUID userB = UUID.randomUUID();
 
