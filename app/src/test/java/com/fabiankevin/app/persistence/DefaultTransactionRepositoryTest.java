@@ -9,7 +9,6 @@ import com.fabiankevin.app.categories.persistence.DefaultCategoryRepository;
 import com.fabiankevin.app.categories.persistence.JpaCategoryRepository;
 import com.fabiankevin.app.categories.persistence.entities.CategoryEntity;
 import com.fabiankevin.app.clients.UserClient;
-import com.fabiankevin.app.events.DefaultHouseholdEventPublisher;
 import com.fabiankevin.app.models.Page;
 import com.fabiankevin.app.models.SummaryPoint;
 import com.fabiankevin.app.models.Transaction;
@@ -99,18 +98,12 @@ class DefaultTransactionRepositoryTest {
         }
 
         @Bean
-        public DefaultHouseholdEventPublisher transactionEventPublisher() {
-            return mock(DefaultHouseholdEventPublisher.class);
-        }
-
-        @Bean
         public TransactionService transactionService(
                 AccountRepository accountRepository,
                 CategoryRepository categoryRepository,
                 TransactionRepository transactionRepository,
                 HouseholdRepository householdRepository,
                 UserClient userClient,
-                DefaultHouseholdEventPublisher defaultHouseholdEventPublisher,
                 HouseholdService householdService) {
             return new DefaultTransactionService(
                     accountRepository,
@@ -118,7 +111,6 @@ class DefaultTransactionRepositoryTest {
                     transactionRepository,
                     List.of(),
                     householdRepository,
-                    defaultHouseholdEventPublisher,
                     100,
                     userClient,
                     householdService);

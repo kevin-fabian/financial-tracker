@@ -7,8 +7,6 @@ import com.fabiankevin.app.categories.domain.exceptions.CategoryNotFoundExceptio
 import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
-import com.fabiankevin.app.events.EventPublisher;
-import com.fabiankevin.app.events.dtos.TransactionEventPayload;
 import com.fabiankevin.app.exceptions.InvalidAmountException;
 import com.fabiankevin.app.exceptions.TransactionNotFoundException;
 import com.fabiankevin.app.exceptions.party.ForbiddenException;
@@ -17,10 +15,8 @@ import com.fabiankevin.app.models.SummaryPoint;
 import com.fabiankevin.app.models.SummarySeries;
 import com.fabiankevin.app.models.Transaction;
 import com.fabiankevin.app.models.User;
-import com.fabiankevin.app.models.enums.EventAction;
 import com.fabiankevin.app.models.enums.SummaryType;
 import com.fabiankevin.app.models.enums.TransactionType;
-import com.fabiankevin.app.models.household.Household;
 import com.fabiankevin.app.persistence.HouseholdRepository;
 import com.fabiankevin.app.persistence.TransactionRepository;
 import com.fabiankevin.app.services.commands.AddTransactionCommand;
@@ -48,8 +44,6 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -70,8 +64,6 @@ class DefaultTransactionServiceTest {
     @Mock
     private HouseholdRepository householdRepository;
     @Mock
-    private EventPublisher eventPublisher;
-    @Mock
     private UserClient userClient;
     @Mock
     private HouseholdService householdService;
@@ -87,7 +79,6 @@ class DefaultTransactionServiceTest {
                 transactionRepository,
                 summaryGenerators,
                 householdRepository,
-                eventPublisher,
                 100,
                 userClient,
                 householdService
@@ -300,18 +291,10 @@ class DefaultTransactionServiceTest {
                    .userId(userId)
                    .build()));
            when(transactionRepository.save(any())).then(invocation -> invocation.getArgument(0));
-           Household household = mock(Household.class);
-           when(household.id()).thenReturn(sharedSpaceId);
-           when(householdRepository.findByUserId(userId)).thenReturn(Optional.of(household));
 
            Transaction transaction = transactionService.addTransaction(command);
 
            assertEquals("Food and drinks", transaction.description());
-           verify(householdRepository, times(1)).findByUserId(userId);
-           verify(eventPublisher, times(1)).publish(eq(sharedSpaceId), argThat(payload ->
-                   payload instanceof TransactionEventPayload p
-                           && p.action() == EventAction.TRANSACTION_ADDED
-           ));
        }
 
        @Test
@@ -338,13 +321,10 @@ class DefaultTransactionServiceTest {
                    .userId(userId)
                    .build()));
            when(transactionRepository.save(any())).then(invocation -> invocation.getArgument(0));
-           when(householdRepository.findByUserId(userId)).thenReturn(Optional.empty());
 
            Transaction transaction = transactionService.addTransaction(command);
 
            assertEquals("Food and drinks", transaction.description());
-           verify(householdRepository, times(1)).findByUserId(userId);
-           verify(eventPublisher, never()).publish(any(), any());
        }
 
    }
@@ -384,9 +364,6 @@ class DefaultTransactionServiceTest {
         when(categoryRepository.findById(newCategoryId)).thenReturn(Optional.of(Category.builder().id(newCategoryId).type(TransactionType.EXPENSE).userId(userId).name("NEWCAT").build()));
         when(transactionRepository.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(userClient.getUsersByIds(any())).thenReturn(List.of(User.of(userId)));
-        Household household = mock(Household.class);
-        when(household.id()).thenReturn(UUID.randomUUID());
-        when(householdRepository.findByUserId(userId)).thenReturn(Optional.of(household));
 
         Transaction updated = transactionService.patchTransaction(command);
 
@@ -396,11 +373,6 @@ class DefaultTransactionServiceTest {
         verify(accountRepository, times(1)).findById(newAccountId);
         verify(categoryRepository, times(1)).findById(newCategoryId);
         verify(transactionRepository, times(1)).update(any());
-        verify(householdRepository, times(1)).findByUserId(userId);
-        verify(eventPublisher, times(1)).publish(eq(household.id()), argThat(payload ->
-                payload instanceof TransactionEventPayload p
-                        && p.action() == EventAction.TRANSACTION_UPDATED
-        ));
     }
 
     @Test
@@ -465,7 +437,6 @@ class DefaultTransactionServiceTest {
         void givenExistingTransactionAndUserHasHousehold_thenShouldDeleteAndPublishEvent() {
             UUID userId = UUID.randomUUID();
             UUID transactionId = UUID.randomUUID();
-            UUID partyId = UUID.randomUUID();
 
             Transaction existing = Transaction.builder()
                     .id(transactionId)
@@ -484,9 +455,6 @@ class DefaultTransactionServiceTest {
             when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(existing));
             doNothing().when(householdService).validateHouseholdAccess(userId, userId);
             when(transactionRepository.deleteByIdAndUserId(transactionId, userId)).thenReturn(1);
-            Household household = mock(Household.class);
-            when(household.id()).thenReturn(partyId);
-            when(householdRepository.findByUserId(userId)).thenReturn(Optional.of(household));
 
             transactionService.deleteTransaction(transactionId, userId);
 
@@ -494,11 +462,6 @@ class DefaultTransactionServiceTest {
             verify(householdService, times(1)).validateHouseholdAccess(userId, userId);
             verify(transactionRepository, times(1)).deleteByIdAndUserId(transactionId, userId);
             verify(transactionRepository, never()).deleteByIdAndAddedBy(any(), any());
-            verify(householdRepository, times(1)).findByUserId(userId);
-            verify(eventPublisher, times(1)).publish(eq(partyId), argThat(payload ->
-                    payload instanceof TransactionEventPayload p
-                            && p.action() == EventAction.TRANSACTION_DELETED
-            ));
         }
 
         @Test
@@ -523,7 +486,6 @@ class DefaultTransactionServiceTest {
             when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(existing));
             doNothing().when(householdService).validateHouseholdAccess(userId, userId);
             when(transactionRepository.deleteByIdAndUserId(transactionId, userId)).thenReturn(1);
-            when(householdRepository.findByUserId(userId)).thenReturn(Optional.empty());
 
             transactionService.deleteTransaction(transactionId, userId);
 
@@ -531,8 +493,6 @@ class DefaultTransactionServiceTest {
             verify(householdService, times(1)).validateHouseholdAccess(userId, userId);
             verify(transactionRepository, times(1)).deleteByIdAndUserId(transactionId, userId);
             verify(transactionRepository, never()).deleteByIdAndAddedBy(any(), any());
-            verify(householdRepository, times(1)).findByUserId(userId);
-            verify(eventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -546,7 +506,6 @@ class DefaultTransactionServiceTest {
             verify(transactionRepository, times(1)).findById(transactionId);
             verify(householdService, never()).validateHouseholdAccess(any(), any());
             verify(transactionRepository, never()).deleteByIdAndUserId(any(), any());
-            verify(eventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -554,7 +513,6 @@ class DefaultTransactionServiceTest {
             UUID userId = UUID.randomUUID();
             UUID otherUserId = UUID.randomUUID();
             UUID transactionId = UUID.randomUUID();
-            UUID partyId = UUID.randomUUID();
 
             Transaction transaction = Transaction.builder()
                     .id(transactionId)
@@ -573,20 +531,12 @@ class DefaultTransactionServiceTest {
             when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(transaction));
             doNothing().when(householdService).validateHouseholdAccess(userId, otherUserId);
             when(transactionRepository.deleteByIdAndAddedBy(transactionId, userId)).thenReturn(1);
-            Household household = mock(Household.class);
-            when(household.id()).thenReturn(partyId);
-            when(householdRepository.findByUserId(userId)).thenReturn(Optional.of(household));
 
             transactionService.deleteTransaction(transactionId, userId);
 
             verify(transactionRepository, times(1)).findById(transactionId);
             verify(householdService, times(1)).validateHouseholdAccess(userId, otherUserId);
             verify(transactionRepository, times(1)).deleteByIdAndAddedBy(transactionId, userId);
-            verify(householdRepository, times(1)).findByUserId(userId);
-            verify(eventPublisher, times(1)).publish(eq(partyId), argThat(payload ->
-                    payload instanceof TransactionEventPayload p
-                            && p.action() == EventAction.TRANSACTION_DELETED
-            ));
         }
 
         @Test
@@ -618,7 +568,6 @@ class DefaultTransactionServiceTest {
             verify(householdService, times(1)).validateHouseholdAccess(userId, otherUserId);
             verify(transactionRepository, never()).deleteByIdAndUserId(any(), any());
             verify(transactionRepository, never()).deleteByIdAndAddedBy(any(), any());
-            verify(eventPublisher, never()).publish(any(), any());
         }
     }
 

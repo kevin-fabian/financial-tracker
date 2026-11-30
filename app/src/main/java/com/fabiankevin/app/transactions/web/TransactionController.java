@@ -46,7 +46,7 @@ import java.util.UUID;
 public class TransactionController {
     private final TransactionService transactionService;
 
-    public TransactionController(@Qualifier("syncChangeAwareTransactionService") TransactionService transactionService) {
+    public TransactionController(@Qualifier("eventAwareTransactionService") TransactionService transactionService) {
         this.transactionService = transactionService;
     }
 

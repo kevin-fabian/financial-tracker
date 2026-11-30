@@ -7,8 +7,6 @@ import com.fabiankevin.app.categories.domain.exceptions.CategoryNotFoundExceptio
 import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
-import com.fabiankevin.app.events.EventPublisher;
-import com.fabiankevin.app.events.dtos.TransactionEventPayload;
 import com.fabiankevin.app.exceptions.DailyTransactionLimitExceededException;
 import com.fabiankevin.app.exceptions.InvalidAmountException;
 import com.fabiankevin.app.exceptions.TransactionNotFoundException;
@@ -16,7 +14,6 @@ import com.fabiankevin.app.models.Page;
 import com.fabiankevin.app.models.SummarySeries;
 import com.fabiankevin.app.models.Transaction;
 import com.fabiankevin.app.models.User;
-import com.fabiankevin.app.models.enums.EventAction;
 import com.fabiankevin.app.models.enums.SummaryType;
 import com.fabiankevin.app.models.enums.TransactionType;
 import com.fabiankevin.app.persistence.HouseholdRepository;
@@ -50,7 +47,6 @@ public class DefaultTransactionService implements TransactionService {
     private final TransactionRepository transactionRepository;
     private final Map<SummaryType, SummaryGenerator> generators;
     private final HouseholdRepository householdRepository;
-    private final EventPublisher transactionEventPublisher;
     private final int dailyTransactionLimit;
     private final UserClient userClient;
     private final HouseholdService householdService;
@@ -61,7 +57,6 @@ public class DefaultTransactionService implements TransactionService {
             TransactionRepository transactionRepository,
             List<SummaryGenerator> generators,
             HouseholdRepository householdRepository,
-            EventPublisher transactionEventPublisher,
             int dailyTransactionLimit,
             UserClient userClient,
             HouseholdService householdService) {
@@ -74,7 +69,6 @@ public class DefaultTransactionService implements TransactionService {
                         Function.identity()
                 ));
         this.householdRepository = householdRepository;
-        this.transactionEventPublisher = transactionEventPublisher;
         this.dailyTransactionLimit = dailyTransactionLimit;
         this.userClient = userClient;
         this.householdService = householdService;
@@ -87,14 +81,6 @@ public class DefaultTransactionService implements TransactionService {
                 .orElseThrow(TransactionNotFoundException::new);
 
         householdService.validateHouseholdAccess(userId, existing.account().user().id());
-
-        householdRepository.findByUserId(userId).ifPresent(household ->
-                transactionEventPublisher.publish(household.id(), new TransactionEventPayload(
-                        EventAction.TRANSACTION_DELETED,
-                        userId.toString(),
-                        existing
-                ))
-        );
 
         if (existing.account().user().id().equals(userId)) {
             transactionRepository.deleteByIdAndUserId(transactionId, userId);
@@ -159,16 +145,7 @@ public class DefaultTransactionService implements TransactionService {
 
         Transaction savedTransaction = transactionRepository.save(transaction);
 
-        Transaction enrichedTransaction = enrichWithUserData(List.of(savedTransaction)).getFirst();
-        householdRepository.findByUserId(userId).ifPresent(household ->
-                transactionEventPublisher.publish(household.id(), new TransactionEventPayload(
-                        EventAction.TRANSACTION_ADDED,
-                        userId.toString(),
-                        enrichedTransaction
-                ))
-        );
-
-        return enrichedTransaction;
+        return enrichWithUserData(List.of(savedTransaction)).getFirst();
     }
 
     @Transactional
@@ -261,14 +238,6 @@ public class DefaultTransactionService implements TransactionService {
         Optional.ofNullable(command.transactionDate()).ifPresent(builder::transactionDate);
 
         Transaction saved = transactionRepository.update(builder.build());
-
-        householdRepository.findByUserId(userId).ifPresent(household ->
-                transactionEventPublisher.publish(household.id(), new TransactionEventPayload(
-                        EventAction.TRANSACTION_UPDATED,
-                        userId.toString(),
-                        saved
-                ))
-        );
 
         return enrichWithUserData(List.of(saved)).getFirst();
     }
