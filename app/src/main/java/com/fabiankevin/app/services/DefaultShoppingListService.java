@@ -368,13 +368,10 @@ public class DefaultShoppingListService implements ShoppingListService {
     }
 
     private void requireAccess(ShoppingList shoppingList, UUID userId) {
-        if (shoppingList.userId().equals(userId)) {
-            return;
+        List<UUID> applicableUserIds = new ArrayList<>(shoppingList.sharedWithUserIds());
+        applicableUserIds.add(shoppingList.userId());
+        if (!applicableUserIds.contains(userId)) {
+            throw new ForbiddenException("You don't have access on this resource.");
         }
-        List<UUID> sharedWithUserIds = shoppingList.sharedWithUserIds();
-        if (sharedWithUserIds != null && sharedWithUserIds.contains(userId)) {
-            return;
-        }
-        throw new ForbiddenException("You don't have access on this resource.");
     }
 }
