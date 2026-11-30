@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -241,6 +242,45 @@ class DefaultHouseholdServiceTest {
             assertThrows(HouseholdAlreadyExistsException.class, () -> service.organize(command));
 
             verify(householdRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    class ValidateHouseholdAccess {
+        @Test
+        void givenResourceOwnerIsHouseholdMember_thenDoesNotThrow() {
+            UUID currentUserId = UUID.randomUUID();
+            UUID resourceOwnerId = UUID.randomUUID();
+
+            when(householdRepository.findMembersUserIdsByUserId(currentUserId))
+                    .thenReturn(List.of(currentUserId, resourceOwnerId));
+
+            assertDoesNotThrow(() -> service.validateHouseholdAccess(currentUserId, resourceOwnerId));
+
+            verify(householdRepository).findMembersUserIdsByUserId(currentUserId);
+        }
+
+        @Test
+        void givenResourceOwnerIsCurrentUserWithNoHousehold_thenDoesNotThrow() {
+            UUID currentUserId = UUID.randomUUID();
+
+            when(householdRepository.findMembersUserIdsByUserId(currentUserId))
+                    .thenReturn(List.of());
+
+            assertDoesNotThrow(() -> service.validateHouseholdAccess(currentUserId, currentUserId));
+        }
+
+        @Test
+        void givenResourceOwnerIsNotInHousehold_thenThrowsForbiddenException() {
+            UUID currentUserId = UUID.randomUUID();
+            UUID resourceOwnerId = UUID.randomUUID();
+
+            when(householdRepository.findMembersUserIdsByUserId(currentUserId))
+                    .thenReturn(List.of(currentUserId, UUID.randomUUID()));
+
+            assertThrows(ForbiddenException.class, () -> service.validateHouseholdAccess(currentUserId, resourceOwnerId));
+
+            verify(householdRepository).findMembersUserIdsByUserId(currentUserId);
         }
     }
 

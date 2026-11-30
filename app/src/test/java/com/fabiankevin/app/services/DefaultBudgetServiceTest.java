@@ -35,6 +35,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -426,7 +428,7 @@ class DefaultBudgetServiceTest {
                     .build();
 
             when(budgetRepository.findById(id)).thenReturn(Optional.of(existing));
-            when(householdService.getHouseholdMembersUserIds(budgetOwnerUserId)).thenReturn(List.of(userId, budgetOwnerUserId));
+            doNothing().when(householdService).validateHouseholdAccess(userId, budgetOwnerUserId);
             when(categoryRepository.findById(newCategoryId)).thenReturn(Optional.of(newCategory));
             when(budgetRepository.update(any())).thenAnswer(invocation -> {
                 Budget passed = invocation.getArgument(0);
@@ -476,7 +478,7 @@ class DefaultBudgetServiceTest {
             assertEquals(20.0, updated.spentPercentage(), "spentPercentage should be 200/1000*100");
 
             verify(budgetRepository, times(1)).findById(id);
-            verify(householdService, times(1)).getHouseholdMembersUserIds(budgetOwnerUserId);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, budgetOwnerUserId);
             verify(categoryRepository, times(1)).findById(newCategoryId);
             verify(budgetRepository, times(1)).update(any());
             verify(budgetRepository, times(1)).findBudgetSummaryById(any());
@@ -499,7 +501,7 @@ class DefaultBudgetServiceTest {
                     .isInstanceOf(BudgetNotFoundException.class);
 
             verify(budgetRepository, times(1)).findById(id);
-            verify(householdService, never()).getHouseholdMembersUserIds(any());
+            verify(householdService, never()).validateHouseholdAccess(any(), any());
             verify(budgetRepository, never()).update(any());
         }
 
@@ -526,13 +528,14 @@ class DefaultBudgetServiceTest {
                     .build();
 
             when(budgetRepository.findById(id)).thenReturn(Optional.of(existing));
-            when(householdService.getHouseholdMembersUserIds(budgetOwnerUserId)).thenReturn(List.of(budgetOwnerUserId));
+            doThrow(new ForbiddenException("User is not a member of the household that owns this resource"))
+                    .when(householdService).validateHouseholdAccess(userId, budgetOwnerUserId);
 
             assertThatThrownBy(() -> budgetService.patchBudget(command))
                     .isInstanceOf(ForbiddenException.class);
 
             verify(budgetRepository, times(1)).findById(id);
-            verify(householdService, times(1)).getHouseholdMembersUserIds(budgetOwnerUserId);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, budgetOwnerUserId);
             verify(budgetRepository, never()).update(any());
         }
     }
@@ -545,11 +548,24 @@ class DefaultBudgetServiceTest {
             UUID budgetOwnerUserId = UUID.randomUUID();
             UUID id = UUID.randomUUID();
 
-            when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(userId, budgetOwnerUserId));
+            Budget existing = Budget.builder()
+                    .id(id)
+                    .user(User.of(budgetOwnerUserId))
+                    .updatedBy(User.of(budgetOwnerUserId))
+                    .period(BudgetPeriod.MONTHLY)
+                    .category(category)
+                    .allocated(500.0)
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+
+            when(budgetRepository.findById(id)).thenReturn(Optional.of(existing));
+            doNothing().when(householdService).validateHouseholdAccess(userId, budgetOwnerUserId);
 
             budgetService.deleteBudgetById(id, userId);
 
-            verify(householdService, times(1)).getHouseholdMembersUserIds(userId);
+            verify(budgetRepository, times(1)).findById(id);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, budgetOwnerUserId);
             verify(budgetRepository, times(1)).deleteById(id);
         }
 
@@ -559,12 +575,26 @@ class DefaultBudgetServiceTest {
             UUID budgetOwnerUserId = UUID.randomUUID();
             UUID id = UUID.randomUUID();
 
-            when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(budgetOwnerUserId));
+            Budget existing = Budget.builder()
+                    .id(id)
+                    .user(User.of(budgetOwnerUserId))
+                    .updatedBy(User.of(budgetOwnerUserId))
+                    .period(BudgetPeriod.MONTHLY)
+                    .category(category)
+                    .allocated(500.0)
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+
+            when(budgetRepository.findById(id)).thenReturn(Optional.of(existing));
+            doThrow(new ForbiddenException("User is not a member of the household that owns this resource"))
+                    .when(householdService).validateHouseholdAccess(userId, budgetOwnerUserId);
 
             assertThatThrownBy(() -> budgetService.deleteBudgetById(id, userId))
                     .isInstanceOf(ForbiddenException.class);
 
-            verify(householdService, times(1)).getHouseholdMembersUserIds(userId);
+            verify(budgetRepository, times(1)).findById(id);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, budgetOwnerUserId);
             verify(budgetRepository, never()).deleteById(any());
         }
     }

@@ -6,7 +6,6 @@ import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
 import com.fabiankevin.app.exceptions.BudgetAlreadyExistException;
 import com.fabiankevin.app.exceptions.BudgetNotFoundException;
-import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.budgets.Budget;
 import com.fabiankevin.app.models.budgets.BudgetSummary;
@@ -123,10 +122,7 @@ public class DefaultBudgetService implements BudgetService {
         Budget existing = budgetRepository.findById(id)
                 .orElseThrow(BudgetNotFoundException::new);
 
-        List<UUID> budgetOwnerHouseholdMembers = householdService.getHouseholdMembersUserIds(existing.user().id());
-        if (!budgetOwnerHouseholdMembers.contains(userId)) {
-            throw new ForbiddenException("User is not a member of the household that owns this budget");
-        }
+        householdService.validateHouseholdAccess(userId, existing.user().id());
 
         User user = User.of(userId);
         Budget.BudgetBuilder builder = existing.toBuilder()
@@ -154,10 +150,10 @@ public class DefaultBudgetService implements BudgetService {
     @Transactional
     @Override
     public void deleteBudgetById(UUID id, UUID userId) {
-        List<UUID> budgetOwnerHouseholdMembers = householdService.getHouseholdMembersUserIds(userId);
-        if (!budgetOwnerHouseholdMembers.contains(userId)) {
-            throw new ForbiddenException("User is not a member of the household that owns this budget");
-        }
+        Budget existing = budgetRepository.findById(id)
+                .orElseThrow(BudgetNotFoundException::new);
+
+        householdService.validateHouseholdAccess(userId, existing.user().id());
 
         budgetRepository.deleteById(id);
     }

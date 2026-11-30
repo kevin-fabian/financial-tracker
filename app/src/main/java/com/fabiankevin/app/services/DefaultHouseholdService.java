@@ -145,6 +145,14 @@ public class DefaultHouseholdService implements HouseholdService {
         return memberUserIds.isEmpty() ? List.of(userId) : memberUserIds;
     }
 
+    @Override
+    public void validateHouseholdAccess(UUID currentUserId, UUID resourceOwnerId) {
+        List<UUID> householdMembers = getHouseholdMembersUserIds(currentUserId);
+        if (!householdMembers.contains(resourceOwnerId)) {
+            throw new ForbiddenException("User is not a member of the household that owns this resource");
+        }
+    }
+
     @Transactional
     @Override
     public void disbandHousehold(UUID householdId, UUID leaderId) {

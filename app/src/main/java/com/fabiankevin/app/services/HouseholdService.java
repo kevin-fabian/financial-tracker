@@ -17,6 +17,8 @@ public interface HouseholdService {
 
     List<UUID> getHouseholdMembersUserIds(UUID userId);
 
+    void validateHouseholdAccess(UUID currentUserId, UUID resourceOwnerId);
+
     void disbandHousehold(UUID householdParty, UUID leaderId);
 
     Household patchHousehold(PatchHouseholdCommand command);
