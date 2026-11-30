@@ -254,8 +254,8 @@ class DefaultShoppingListServiceTest {
             assertNotNull(updated.user(), "user should be enriched");
             assertEquals("Jane Smith", updated.user().fullName(), "user fullName should be enriched");
             assertEquals("JS", updated.user().initial(), "user initial should be enriched");
-            assertNotNull(updated.updatedBy(), "updatedBy should be set");
-            assertEquals(userId, updated.updatedBy().id(), "updatedBy should be the userId");
+            assertNotNull(updated.updatedByUserId(), "updatedByUserId should be set");
+            assertEquals(userId, updated.updatedByUserId(), "updatedByUserId should be the userId");
 
             ArgumentCaptor<ShoppingList> captor = ArgumentCaptor.forClass(ShoppingList.class);
             verify(shoppingListRepository, times(1)).update(captor.capture());
@@ -817,8 +817,8 @@ class DefaultShoppingListServiceTest {
             assertNotNull(completed.user(), "user should be enriched");
             assertEquals("John Doe", completed.user().fullName(), "user fullName should be enriched");
             assertEquals("JD", completed.user().initial(), "user initial should be enriched");
-            assertNotNull(completed.updatedBy(), "updatedBy should be set");
-            assertEquals(userId, completed.updatedBy().id(), "updatedBy should be the userId");
+            assertNotNull(completed.updatedByUserId(), "updatedByUserId should be set");
+            assertEquals(userId, completed.updatedByUserId(), "updatedByUserId should be the userId");
 
             ArgumentCaptor<ShoppingList> captor = ArgumentCaptor.forClass(ShoppingList.class);
             verify(shoppingListRepository, times(1)).update(captor.capture());
@@ -913,8 +913,8 @@ class DefaultShoppingListServiceTest {
             assertNotNull(completed.user(), "user should be enriched");
             assertEquals("John Doe", completed.user().fullName(), "user fullName should be the list owner");
             assertEquals("JD", completed.user().initial(), "user initial should be the list owner");
-            assertNotNull(completed.updatedBy(), "updatedBy should be set");
-            assertEquals(sharedUser, completed.updatedBy().id(), "updatedBy should be the completing shared user");
+            assertNotNull(completed.updatedByUserId(), "updatedByUserId should be set");
+            assertEquals(sharedUser, completed.updatedByUserId(), "updatedByUserId should be the completing shared user");
 
             ArgumentCaptor<ShoppingList> captor = ArgumentCaptor.forClass(ShoppingList.class);
             verify(shoppingListRepository, times(1)).update(captor.capture());

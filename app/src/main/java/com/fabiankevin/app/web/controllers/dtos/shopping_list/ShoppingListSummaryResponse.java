@@ -61,7 +61,7 @@ public record ShoppingListSummaryResponse(
 ) {
     public static ShoppingListSummaryResponse from(ShoppingListSummary summary) {
         User user = summary.user();
-        User updatedBy = summary.updatedBy();
+        UUID updatedByUserId = summary.updatedByUserId();
         Category category = summary.category();
         List<ShoppingItemResponse> items = summary.items().stream()
                 .map(ShoppingItemResponse::from)
@@ -77,7 +77,7 @@ public record ShoppingListSummaryResponse(
                 .items(items)
                 .category(CategoryResponse.from(category))
                 .user(UserResponse.from(user))
-                .updatedBy(UserResponse.from(updatedBy))
+                .updatedBy(UserResponse.from(updatedByUserId))
                 .createdAt(summary.createdAt())
                 .updatedAt(summary.updatedAt())
                 .build();

@@ -71,7 +71,7 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .budget(command.budget())
                 .createdAt(now)
                 .updatedAt(now)
-                .updatedBy(User.of(command.userId()))
+                .updatedByUserId(command.userId())
                 .build();
 
         ShoppingList saved = shoppingListRepository.save(shoppingList);
@@ -104,7 +104,7 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .finalAmount(command.finalAmount())
                 .completedAt(now)
                 .updatedAt(now)
-                .updatedBy(User.of(command.userId()))
+                .updatedByUserId(command.userId())
                 .build();
 
         ShoppingList saved = shoppingListRepository.update(completed);
@@ -137,7 +137,7 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .budget(Optional.ofNullable(command.budget()).orElse(existing.budget()))
                 .category(category)
                 .updatedAt(Instant.now())
-                .updatedBy(User.of(command.userId()))
+                .updatedByUserId(command.userId())
                 .build();
 
         ShoppingList saved = shoppingListRepository.update(patched);
@@ -318,10 +318,7 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .map(item -> toItemSummary(item, usersById.get(item.addedBy())))
                 .toList();
 
-        User updatedBy = Optional.ofNullable(shoppingList.updatedBy())
-                .map(User::id)
-                .map(usersById::get)
-                .orElse(null);
+        UUID updatedByUserId = shoppingList.updatedByUserId();
 
         return ShoppingListSummary.builder()
                 .id(shoppingList.id())
@@ -331,7 +328,7 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .status(shoppingList.status())
                 .items(items)
                 .user(user)
-                .updatedBy(updatedBy)
+                .updatedByUserId(updatedByUserId)
                 .budget(shoppingList.budget())
                 .finalAmount(shoppingList.finalAmount())
                 .completedAt(shoppingList.completedAt())

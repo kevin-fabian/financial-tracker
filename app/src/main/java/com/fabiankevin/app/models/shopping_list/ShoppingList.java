@@ -1,7 +1,6 @@
 package com.fabiankevin.app.models.shopping_list;
 
 import com.fabiankevin.app.categories.domain.models.Category;
-import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.enums.ShoppingListStatus;
 import lombok.Builder;
 import lombok.With;
@@ -29,7 +28,7 @@ public record ShoppingList(
         Instant completedAt,
         Instant createdAt,
         Instant updatedAt,
-        User updatedBy) {
+        UUID updatedByUserId) {
     public ShoppingList {
         Optional.ofNullable(name)
                 .filter(n -> !n.isBlank())

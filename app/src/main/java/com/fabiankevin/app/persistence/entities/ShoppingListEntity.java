@@ -1,7 +1,6 @@
 package com.fabiankevin.app.persistence.entities;
 
 import com.fabiankevin.app.categories.persistence.entities.CategoryEntity;
-import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.enums.ShoppingListStatus;
 import com.fabiankevin.app.models.shopping_list.ShoppingItem;
 import com.fabiankevin.app.models.shopping_list.ShoppingList;
@@ -102,7 +101,7 @@ public class ShoppingListEntity {
                 .completedAt(shoppingList.completedAt())
                 .createdAt(shoppingList.createdAt())
                 .updatedAt(shoppingList.updatedAt())
-                .updatedBy(shoppingList.updatedBy() != null ? shoppingList.updatedBy().id() : null)
+                .updatedBy(shoppingList.updatedByUserId())
                 .items(new HashSet<>())
                 .build();
 
@@ -131,7 +130,7 @@ public class ShoppingListEntity {
                 .completedAt(this.completedAt)
                 .createdAt(this.createdAt)
                 .updatedAt(this.updatedAt)
-                .updatedBy(this.updatedBy != null ? User.of(this.updatedBy) : null)
+                .updatedByUserId(this.updatedBy)
                 .items(this.items.stream().map(ShoppingItemEntity::toModel).collect(ArrayList::new, ArrayList::add, ArrayList::addAll))
                 .build();
     }

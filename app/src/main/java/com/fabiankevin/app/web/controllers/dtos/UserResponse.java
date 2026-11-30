@@ -28,4 +28,13 @@ public record UserResponse(
                 .initial(user.initial())
                 .build();
     }
+
+    public static UserResponse from(final UUID userId) {
+        if (userId == null) {
+            return null;
+        }
+        return UserResponse.builder()
+                .id(userId)
+                .build();
+    }
 }

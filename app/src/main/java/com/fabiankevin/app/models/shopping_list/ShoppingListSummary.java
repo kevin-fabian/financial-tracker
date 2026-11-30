@@ -22,7 +22,7 @@ public record ShoppingListSummary(
         ShoppingListStatus status,
         List<ShoppingItemSummary> items,
         User user,
-        User updatedBy,
+        UUID updatedByUserId,
         double budget,
         Double finalAmount,
         Instant completedAt,
@@ -46,7 +46,7 @@ public record ShoppingListSummary(
                 .completedAt(completedAt)
                 .createdAt(createdAt)
                 .updatedAt(updatedAt)
-                .updatedBy(updatedBy)
+                .updatedByUserId(updatedByUserId)
                 .build();
     }
 }
