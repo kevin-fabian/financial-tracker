@@ -10,6 +10,7 @@ import com.fabiankevin.app.exceptions.InvalidNotesException;
 import com.fabiankevin.app.exceptions.ShoppingItemNotFoundException;
 import com.fabiankevin.app.exceptions.ShoppingListNotFoundException;
 import com.fabiankevin.app.exceptions.UnpurchasedItemsException;
+import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.enums.EventAction;
 import com.fabiankevin.app.models.enums.ItemPriority;
@@ -706,6 +707,47 @@ class DefaultShoppingListServiceTest {
         }
 
         @Test
+        void givenListWithSharedUserIds_shouldDeleteAndPublishEvents() {
+            UUID shoppingListId = UUID.randomUUID();
+            UUID userId = UUID.randomUUID();
+            UUID sharedUserId1 = UUID.randomUUID();
+            UUID sharedUserId2 = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            ShoppingList existing = ShoppingList.builder()
+                    .id(shoppingListId)
+                    .name("Groceries")
+                    .status(ShoppingListStatus.ACTIVE)
+                    .userId(userId)
+                    .sharedWithUserIds(List.of(sharedUserId1, sharedUserId2))
+                    .items(new ArrayList<>())
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            DeleteShoppingListCommand command = DeleteShoppingListCommand.builder()
+                    .shoppingListId(shoppingListId)
+                    .userId(sharedUserId1)
+                    .build();
+
+            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
+
+            shoppingListService.deleteShoppingList(command);
+
+            ArgumentCaptor<UUID> idCaptor = ArgumentCaptor.forClass(UUID.class);
+            verify(shoppingListRepository, times(1)).deleteById(idCaptor.capture());
+            assertEquals(shoppingListId, idCaptor.getValue(), "repository should receive the correct id");
+
+            // Event publisher should receive events for all shared users
+            verify(shoppingListEventPublisher, times(2)).publish(
+                    argThat(id -> id.equals(sharedUserId1) || id.equals(sharedUserId2)),
+                    argThat(payload ->
+                            payload instanceof ShoppingListEventPayload p
+                                    && p.action() == EventAction.SHOPPING_LIST_DELETED)
+            );
+        }
+
+        @Test
         void givenWrongUser_shouldThrowAndDoesNotDelete() {
             UUID shoppingListId = UUID.randomUUID();
             UUID ownerUserId = UUID.randomUUID();
@@ -728,7 +770,7 @@ class DefaultShoppingListServiceTest {
 
             when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
 
-            assertThrows(ShoppingListNotFoundException.class,
+            assertThrows(ForbiddenException.class,
                     () -> shoppingListService.deleteShoppingList(command));
 
             verify(shoppingListRepository, never()).deleteById(any());
@@ -1052,10 +1094,10 @@ class DefaultShoppingListServiceTest {
 
             when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
 
-            assertThrows(ShoppingListNotFoundException.class,
+            assertThrows(ForbiddenException.class,
                     () -> shoppingListService.completeShoppingList(command));
 
-            verify(shoppingListRepository, never()).save(any());
+            verify(shoppingListRepository, never()).update(any());
             verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 
@@ -1543,10 +1585,10 @@ class DefaultShoppingListServiceTest {
 
             when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
 
-            assertThrows(ShoppingListNotFoundException.class,
+            assertThrows(ForbiddenException.class,
                     () -> shoppingListService.updateShoppingItem(command));
 
-            verify(shoppingListRepository, never()).save(any());
+            verify(shoppingListRepository, never()).update(any());
             verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 

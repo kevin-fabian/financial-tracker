@@ -10,6 +10,7 @@ import com.fabiankevin.app.exceptions.EmptyShoppingListException;
 import com.fabiankevin.app.exceptions.ShoppingItemNotFoundException;
 import com.fabiankevin.app.exceptions.ShoppingListNotFoundException;
 import com.fabiankevin.app.exceptions.UnpurchasedItemsException;
+import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.enums.EventAction;
 import com.fabiankevin.app.models.enums.ShoppingListStatus;
@@ -28,6 +29,7 @@ import com.fabiankevin.app.services.shopping_list.commands.UpdateShoppingItemCom
 import com.fabiankevin.app.services.shopping_list.commands.UpdateShoppingListCommand;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -40,6 +42,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RequiredArgsConstructor
 @Service("defaultShoppingListService")
 public class DefaultShoppingListService implements ShoppingListService {
@@ -86,9 +89,7 @@ public class DefaultShoppingListService implements ShoppingListService {
         ShoppingList existing = shoppingListRepository.findById(command.shoppingListId())
                 .orElseThrow(ShoppingListNotFoundException::new);
 
-        if (isUnauthorized(existing, command.userId())) {
-            throw new ShoppingListNotFoundException();
-        }
+        requireAccess(existing, command.userId());
 
         if (existing.items().isEmpty()) {
             throw new EmptyShoppingListException();
@@ -119,9 +120,7 @@ public class DefaultShoppingListService implements ShoppingListService {
         ShoppingList existing = shoppingListRepository.findById(command.shoppingListId())
                 .orElseThrow(ShoppingListNotFoundException::new);
 
-        if (!existing.userId().equals(command.userId())) {
-            throw new ShoppingListNotFoundException();
-        }
+        requireAccess(existing, command.userId());
 
         UUID resolvedCategoryId = Optional.ofNullable(command.categoryId())
                 .orElse(shoppingListRepository.findCategoryById(command.shoppingListId())
@@ -203,9 +202,7 @@ public class DefaultShoppingListService implements ShoppingListService {
         ShoppingList existing = shoppingListRepository.findById(command.shoppingListId())
                 .orElseThrow(ShoppingListNotFoundException::new);
 
-        if (isUnauthorized(existing, command.userId())) {
-            throw new ShoppingListNotFoundException();
-        }
+        requireAccess(existing, command.userId());
 
         ShoppingItem existingItem = existing.items().stream()
                 .filter(item -> item.id().equals(command.itemId()))
@@ -273,9 +270,7 @@ public class DefaultShoppingListService implements ShoppingListService {
         ShoppingList existing = shoppingListRepository.findById(command.shoppingListId())
                 .orElseThrow(ShoppingListNotFoundException::new);
 
-        if (!existing.userId().equals(command.userId())) {
-            throw new ShoppingListNotFoundException();
-        }
+        requireAccess(existing, command.userId());
 
         shoppingListRepository.deleteById(command.shoppingListId());
 
@@ -372,11 +367,14 @@ public class DefaultShoppingListService implements ShoppingListService {
         }
     }
 
-    private boolean isUnauthorized(ShoppingList shoppingList, UUID userId) {
+    private void requireAccess(ShoppingList shoppingList, UUID userId) {
         if (shoppingList.userId().equals(userId)) {
-            return false;
+            return;
         }
         List<UUID> sharedWithUserIds = shoppingList.sharedWithUserIds();
-        return sharedWithUserIds == null || !sharedWithUserIds.contains(userId);
+        if (sharedWithUserIds != null && sharedWithUserIds.contains(userId)) {
+            return;
+        }
+        throw new ForbiddenException("You don't have access on this resource.");
     }
 }
