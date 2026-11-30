@@ -6,6 +6,7 @@ import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
 import com.fabiankevin.app.exceptions.BudgetAlreadyExistException;
 import com.fabiankevin.app.exceptions.BudgetNotFoundException;
+import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.budgets.Budget;
 import com.fabiankevin.app.models.budgets.BudgetSummary;
@@ -119,8 +120,13 @@ public class DefaultBudgetService implements BudgetService {
         UUID id = command.id();
         UUID userId = command.userId();
 
-        Budget existing = budgetRepository.findByIdAndUserId(id, userId)
+        Budget existing = budgetRepository.findById(id)
                 .orElseThrow(BudgetNotFoundException::new);
+
+        List<UUID> budgetOwnerHouseholdMembers = householdService.getHouseholdMembersUserIds(existing.user().id());
+        if (!budgetOwnerHouseholdMembers.contains(userId)) {
+            throw new ForbiddenException("User is not a member of the household that owns this budget");
+        }
 
         User user = User.of(userId);
         Budget.BudgetBuilder builder = existing.toBuilder()
@@ -129,11 +135,11 @@ public class DefaultBudgetService implements BudgetService {
 
         Optional.ofNullable(command.categoryId())
                 .ifPresent(categoryId -> {
-                    if (budgetRepository.existsByCategoryIdAndUserIdAndIdNot(categoryId, userId, id)) {
+                    if (budgetRepository.existsByCategoryIdAndUserIdAndIdNot(categoryId, existing.user().id(), id)) {
                         throw new BudgetAlreadyExistException("A budget already exists for this category");
                     }
                     builder.category(categoryRepository.findById(categoryId)
-                            .filter(cat -> userId.equals(cat.userId()) || cat.system())
+                            .filter(cat -> existing.user().id().equals(cat.userId()) || cat.system())
                             .orElseThrow(CategoryNotFoundException::new));
                 });
         Optional.ofNullable(command.period())
@@ -148,7 +154,15 @@ public class DefaultBudgetService implements BudgetService {
     @Transactional
     @Override
     public void deleteBudgetById(UUID id, UUID userId) {
-        budgetRepository.deleteByIdAndUserId(id, userId);
+        Budget existing = budgetRepository.findById(id)
+                .orElseThrow(BudgetNotFoundException::new);
+
+        List<UUID> budgetOwnerHouseholdMembers = householdService.getHouseholdMembersUserIds(userId);
+        if (!budgetOwnerHouseholdMembers.contains(userId)) {
+            throw new ForbiddenException("User is not a member of the household that owns this budget");
+        }
+
+        budgetRepository.deleteById(id);
     }
 
     @Override

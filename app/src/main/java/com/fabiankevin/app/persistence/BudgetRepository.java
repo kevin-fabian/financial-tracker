@@ -26,6 +26,8 @@ public interface BudgetRepository {
 
     int deleteByIdAndUserId(UUID id, UUID userId);
 
+    void deleteById(UUID id);
+
     List<Budget> findAllByUserIdAndCreatedAtBetween(UUID userId, Instant startInclusive, Instant endExclusive);
 
     List<BudgetSummary> findAllBudgetSummaryByUserId(List<UUID> usersId, LocalDate startMonth, LocalDate endMonth);

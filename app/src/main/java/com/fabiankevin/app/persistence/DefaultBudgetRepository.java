@@ -76,6 +76,11 @@ public class DefaultBudgetRepository implements BudgetRepository {
     }
 
     @Override
+    public void deleteById(UUID id) {
+        jpaBudgetRepository.deleteById(id);
+    }
+
+    @Override
     public List<Budget> findAllByUserIdAndCreatedAtBetween(UUID userId, Instant startInclusive, Instant endExclusive) {
         return jpaBudgetRepository.findAllByUserIdAndCreatedAtBetween(userId, startInclusive, endExclusive)
                 .stream()

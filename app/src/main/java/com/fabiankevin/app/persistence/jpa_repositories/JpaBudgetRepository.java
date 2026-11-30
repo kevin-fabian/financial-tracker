@@ -27,6 +27,8 @@ public interface JpaBudgetRepository extends JpaRepository<BudgetEntity, UUID> {
 
     int deleteByIdAndUserId(UUID id, UUID userId);
 
+    void deleteById(UUID id);
+
     @EntityGraph(attributePaths = {"category"})
     @Query("""
                 SELECT b FROM BudgetEntity b

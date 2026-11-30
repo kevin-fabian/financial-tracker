@@ -5,6 +5,7 @@ import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.services.HouseholdService;
 import com.fabiankevin.app.services.queries.PageQuery;
 import com.fabiankevin.app.sync_devices.domain.models.SyncChange;
+import com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType;
 import com.fabiankevin.app.sync_devices.domain.models.SyncScope;
 import com.fabiankevin.app.sync_devices.domain.repositories.SyncChangeRepository;
 import com.fabiankevin.app.sync_devices.domain.services.commands.CreateSyncChangeCommand;
@@ -16,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,7 +42,7 @@ class DefaultSyncChangeServiceTest {
     class PullChanges {
 
         @Test
-        void givenEmptyCursors_shouldReturnEmptyListWithoutCallingRepository() {
+        void givenEmptyCursors_shouldReturnEmptyListAndStillCallRepository() {
             UUID userId = UUID.randomUUID();
             when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(userId));
 
@@ -191,7 +193,7 @@ class DefaultSyncChangeServiceTest {
                     .sequenceId(101L)
                     .entityType(EntityType.TRANSACTIONS)
                     .entityId(UUID.randomUUID())
-                    .operation(com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType.CREATE)
+                    .operation(SyncChangeOperationType.CREATE)
                     .payload("{}")
                     .createdAt(Instant.now())
                     .build();
@@ -244,7 +246,7 @@ class DefaultSyncChangeServiceTest {
                     .sequenceId(2L)
                     .entityType(EntityType.TRANSACTIONS)
                     .entityId(UUID.randomUUID())
-                    .operation(com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType.CREATE)
+                    .operation(SyncChangeOperationType.CREATE)
                     .payload("{}")
                     .createdAt(Instant.now())
                     .build();
@@ -255,7 +257,7 @@ class DefaultSyncChangeServiceTest {
                     .sequenceId(3L)
                     .entityType(EntityType.TRANSACTIONS)
                     .entityId(UUID.randomUUID())
-                    .operation(com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType.CREATE)
+                    .operation(SyncChangeOperationType.CREATE)
                     .payload("{}")
                     .createdAt(Instant.now())
                     .build();
@@ -276,7 +278,7 @@ class DefaultSyncChangeServiceTest {
         }
 
         @Test
-        void givenAllCursorsInvalid_shouldReturnEmptyListWithoutCallingRepository() {
+        void givenAllCursorsInvalid_shouldReturnEmptyListAndStillCallRepository() {
             UUID userId = UUID.randomUUID();
             UUID memberId = UUID.randomUUID();
 
@@ -308,14 +310,14 @@ class DefaultSyncChangeServiceTest {
             UUID userId = UUID.randomUUID();
             when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(userId));
 
-            List<SyncChange> page = java.util.stream.IntStream.rangeClosed(1, 10)
+            List<SyncChange> page = IntStream.rangeClosed(1, 10)
                     .mapToObj(i -> SyncChange.builder()
                             .id(UUID.randomUUID())
                             .userId(userId)
                             .sequenceId(i)
                             .entityType(EntityType.TRANSACTIONS)
                             .entityId(UUID.randomUUID())
-                            .operation(com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType.CREATE)
+                            .operation(SyncChangeOperationType.CREATE)
                             .payload("{}")
                             .createdAt(Instant.now())
                             .build())
@@ -332,6 +334,40 @@ class DefaultSyncChangeServiceTest {
             assertThat(scope.changes()).hasSize(10);
             assertThat(scope.hasMore()).isTrue();
             assertThat(scope.nextCursor()).isEqualTo(10L);
+        }
+
+        @Test
+        void givenCursorZeroAndChangesStartingFrom101_shouldReturnAllChangesFrom101() {
+            UUID userId = UUID.randomUUID();
+
+            when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(userId));
+
+            List<SyncChange> changes = IntStream.rangeClosed(101, 105)
+                    .mapToObj(seq -> SyncChange.builder()
+                            .id(UUID.randomUUID())
+                            .userId(userId)
+                            .sequenceId(seq)
+                            .entityType(EntityType.TRANSACTIONS)
+                            .entityId(UUID.randomUUID())
+                            .operation(SyncChangeOperationType.CREATE)
+                            .payload("{}")
+                            .createdAt(Instant.now())
+                            .build())
+                    .toList();
+
+            when(syncChangeRepository.findChangesAfterBatch(eq(userId), eq(0L), eq(DEFAULT_PAGE_QUERY)))
+                    .thenReturn(new Page<>(changes, 0, 10, 5, 1, true, true));
+
+            List<SyncScope> result = syncChangeService.pullChanges(userId, 0L, List.of());
+
+            assertThat(result).hasSize(1);
+            SyncScope scope = result.getFirst();
+            assertThat(scope.userId()).isEqualTo(userId);
+            assertThat(scope.changes()).hasSize(5);
+            assertThat(scope.changes().getFirst().sequenceId()).isEqualTo(101L);
+            assertThat(scope.changes().getLast().sequenceId()).isEqualTo(105L);
+            assertThat(scope.nextCursor()).isEqualTo(105L);
+            assertThat(scope.hasMore()).isFalse();
         }
     }
 
@@ -387,7 +423,7 @@ class DefaultSyncChangeServiceTest {
             UUID userId = UUID.randomUUID();
             UUID entityId = UUID.randomUUID();
             EntityType entityType = EntityType.CATEGORIES;
-            com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType operation = com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType.UPDATE;
+            SyncChangeOperationType operation = SyncChangeOperationType.UPDATE;
             String payload = "{\"name\": \"updated\"}";
 
             CreateSyncChangeCommand command = CreateSyncChangeCommand.builder()
@@ -429,7 +465,7 @@ class DefaultSyncChangeServiceTest {
                     .userId(userId)
                     .entityType(EntityType.ACCOUNTS)
                     .entityId(entityId)
-                    .operation(com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType.DELETE)
+                    .operation(SyncChangeOperationType.DELETE)
                     .payload("{}")
                     .build();
 
@@ -441,7 +477,7 @@ class DefaultSyncChangeServiceTest {
                     .sequenceId(1L)
                     .entityType(EntityType.ACCOUNTS)
                     .entityId(entityId)
-                    .operation(com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType.DELETE)
+                    .operation(SyncChangeOperationType.DELETE)
                     .payload("{}")
                     .createdAt(Instant.now())
                     .build();
@@ -450,7 +486,7 @@ class DefaultSyncChangeServiceTest {
 
             SyncChange result = syncChangeService.create(command);
 
-            assertThat(result.operation()).isEqualTo(com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType.DELETE);
+            assertThat(result.operation()).isEqualTo(SyncChangeOperationType.DELETE);
             verify(syncChangeRepository).save(any(SyncChange.class));
         }
     }

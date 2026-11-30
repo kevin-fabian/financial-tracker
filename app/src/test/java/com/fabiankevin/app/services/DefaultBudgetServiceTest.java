@@ -6,6 +6,7 @@ import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
 import com.fabiankevin.app.exceptions.BudgetAlreadyExistException;
 import com.fabiankevin.app.exceptions.BudgetNotFoundException;
+import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.budgets.Budget;
 import com.fabiankevin.app.models.budgets.BudgetPeriod;
@@ -384,13 +385,14 @@ class DefaultBudgetServiceTest {
         @Test
         void givenValidCommand_thenUpdatesProvidedFieldsAndReturnsBudgetSummary() {
             UUID userId = UUID.randomUUID();
+            UUID budgetOwnerUserId = UUID.randomUUID();
             UUID id = UUID.randomUUID();
             UUID newCategoryId = UUID.randomUUID();
             Category newCategory = Category.builder()
                     .id(newCategoryId)
                     .name("RENT")
                     .type(TransactionType.EXPENSE)
-                    .userId(userId)
+                    .userId(budgetOwnerUserId)
                     .icon("home")
                     .createdAt(Instant.now())
                     .updatedAt(Instant.now())
@@ -398,14 +400,14 @@ class DefaultBudgetServiceTest {
 
             Budget existing = Budget.builder()
                     .id(id)
-                    .user(User.of(userId))
-                    .updatedBy(User.of(userId))
+                    .user(User.of(budgetOwnerUserId))
+                    .updatedBy(User.of(budgetOwnerUserId))
                     .period(BudgetPeriod.MONTHLY)
                     .category(Category.builder()
                             .id(UUID.randomUUID())
                             .name("GROCERIES")
                             .type(TransactionType.EXPENSE)
-                            .userId(userId)
+                            .userId(budgetOwnerUserId)
                             .icon("local_grocery_store")
                             .createdAt(Instant.now())
                             .updatedAt(Instant.now())
@@ -423,21 +425,22 @@ class DefaultBudgetServiceTest {
                     .userId(userId)
                     .build();
 
-            when(budgetRepository.findByIdAndUserId(id, userId)).thenReturn(Optional.of(existing));
+            when(budgetRepository.findById(id)).thenReturn(Optional.of(existing));
+            when(householdService.getHouseholdMembersUserIds(budgetOwnerUserId)).thenReturn(List.of(userId, budgetOwnerUserId));
             when(categoryRepository.findById(newCategoryId)).thenReturn(Optional.of(newCategory));
             when(budgetRepository.update(any())).thenAnswer(invocation -> {
-                Budget original = invocation.getArgument(0);
+                Budget passed = invocation.getArgument(0);
                 Budget saved = Budget.builder()
-                        .id(original.id())
-                        .user(original.user())
-                        .updatedBy(original.updatedBy())
-                        .period(original.period())
-                        .category(original.category())
-                        .allocated(original.allocated())
-                        .createdAt(original.createdAt())
-                        .updatedAt(original.updatedAt())
+                        .id(passed.id())
+                        .user(passed.user())
+                        .updatedBy(passed.updatedBy())
+                        .period(passed.period())
+                        .category(passed.category())
+                        .allocated(passed.allocated())
+                        .createdAt(passed.createdAt())
+                        .updatedAt(passed.updatedAt())
                         .build();
-                when(budgetRepository.findBudgetSummaryById(original.id())).thenReturn(Optional.of(
+                when(budgetRepository.findBudgetSummaryById(passed.id())).thenReturn(Optional.of(
                         BudgetSummary.builder()
                                 .budget(saved)
                                 .spent(200.0)
@@ -446,16 +449,16 @@ class DefaultBudgetServiceTest {
                 ));
                 return saved;
             });
-            when(userClient.getUsersByIds(List.of(userId))).thenReturn(
-                    List.of(User.builder().id(userId).firstName("John").lastName("Doe").build())
+            when(userClient.getUsersByIds(List.of(budgetOwnerUserId))).thenReturn(
+                    List.of(User.builder().id(budgetOwnerUserId).firstName("Jane").lastName("Smith").build())
             );
 
             BudgetSummary updated = budgetService.patchBudget(command);
 
             // identity & ownership fields
             assertEquals(id, updated.budget().id(), "id should be preserved");
-            assertEquals(userId, updated.budget().user().id(), "user should be preserved");
-            assertEquals(userId, updated.budget().updatedBy().id(), "updatedBy should be set");
+            assertEquals(budgetOwnerUserId, updated.budget().user().id(), "user should be preserved");
+            assertEquals(budgetOwnerUserId, updated.budget().updatedBy().id(), "updatedBy should be the budget owner after enrichment");
 
             // timestamps
             assertNotNull(updated.budget().createdAt(), "createdAt should be preserved from existing budget");
@@ -472,11 +475,12 @@ class DefaultBudgetServiceTest {
             assertEquals(200.0, updated.spent(), "spent should reflect summed transactions");
             assertEquals(20.0, updated.spentPercentage(), "spentPercentage should be 200/1000*100");
 
-            verify(budgetRepository, times(1)).findByIdAndUserId(id, userId);
+            verify(budgetRepository, times(1)).findById(id);
+            verify(householdService, times(1)).getHouseholdMembersUserIds(budgetOwnerUserId);
             verify(categoryRepository, times(1)).findById(newCategoryId);
             verify(budgetRepository, times(1)).update(any());
             verify(budgetRepository, times(1)).findBudgetSummaryById(any());
-            verify(userClient, times(1)).getUsersByIds(List.of(userId));
+            verify(userClient, times(1)).getUsersByIds(List.of(budgetOwnerUserId));
         }
 
         @Test
@@ -489,12 +493,46 @@ class DefaultBudgetServiceTest {
                     .userId(userId)
                     .build();
 
-            when(budgetRepository.findByIdAndUserId(id, userId)).thenReturn(Optional.empty());
+            when(budgetRepository.findById(id)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> budgetService.patchBudget(command))
                     .isInstanceOf(BudgetNotFoundException.class);
 
-            verify(budgetRepository, times(1)).findByIdAndUserId(id, userId);
+            verify(budgetRepository, times(1)).findById(id);
+            verify(householdService, never()).getHouseholdMembersUserIds(any());
+            verify(budgetRepository, never()).update(any());
+        }
+
+        @Test
+        void givenUserNotInBudgetOwnerHousehold_thenThrowsForbiddenException() {
+            UUID userId = UUID.randomUUID();
+            UUID budgetOwnerUserId = UUID.randomUUID();
+            UUID id = UUID.randomUUID();
+
+            Budget existing = Budget.builder()
+                    .id(id)
+                    .user(User.of(budgetOwnerUserId))
+                    .updatedBy(User.of(budgetOwnerUserId))
+                    .period(BudgetPeriod.MONTHLY)
+                    .category(category)
+                    .allocated(500.0)
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+
+            PatchBudgetCommand command = PatchBudgetCommand.builder()
+                    .id(id)
+                    .userId(userId)
+                    .build();
+
+            when(budgetRepository.findById(id)).thenReturn(Optional.of(existing));
+            when(householdService.getHouseholdMembersUserIds(budgetOwnerUserId)).thenReturn(List.of(budgetOwnerUserId));
+
+            assertThatThrownBy(() -> budgetService.patchBudget(command))
+                    .isInstanceOf(ForbiddenException.class);
+
+            verify(budgetRepository, times(1)).findById(id);
+            verify(householdService, times(1)).getHouseholdMembersUserIds(budgetOwnerUserId);
             verify(budgetRepository, never()).update(any());
         }
     }
@@ -502,13 +540,72 @@ class DefaultBudgetServiceTest {
     @Nested
     class DeleteBudget {
         @Test
-        void givenValidIdAndUserId_thenDeletesBudget() {
-            UUID id = UUID.randomUUID();
+        void givenValidIdAndUserInHousehold_thenDeletesBudget() {
             UUID userId = UUID.randomUUID();
+            UUID budgetOwnerUserId = UUID.randomUUID();
+            UUID id = UUID.randomUUID();
+
+            Budget existing = Budget.builder()
+                    .id(id)
+                    .user(User.of(budgetOwnerUserId))
+                    .updatedBy(User.of(budgetOwnerUserId))
+                    .period(BudgetPeriod.MONTHLY)
+                    .category(category)
+                    .allocated(500.0)
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+
+            when(budgetRepository.findById(id)).thenReturn(Optional.of(existing));
+            when(householdService.getHouseholdMembersUserIds(budgetOwnerUserId)).thenReturn(List.of(userId, budgetOwnerUserId));
 
             budgetService.deleteBudgetById(id, userId);
 
-            verify(budgetRepository, times(1)).deleteByIdAndUserId(id, userId);
+            verify(budgetRepository, times(1)).findById(id);
+            verify(householdService, times(1)).getHouseholdMembersUserIds(budgetOwnerUserId);
+            verify(budgetRepository, times(1)).deleteById(id);
+        }
+
+        @Test
+        void givenBudgetNotFound_thenThrowsBudgetNotFoundException() {
+            UUID id = UUID.randomUUID();
+            UUID userId = UUID.randomUUID();
+
+            when(budgetRepository.findById(id)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> budgetService.deleteBudgetById(id, userId))
+                    .isInstanceOf(BudgetNotFoundException.class);
+
+            verify(budgetRepository, times(1)).findById(id);
+            verify(householdService, never()).getHouseholdMembersUserIds(any());
+        }
+
+        @Test
+        void givenUserNotInBudgetOwnerHousehold_thenThrowsForbiddenException() {
+            UUID userId = UUID.randomUUID();
+            UUID budgetOwnerUserId = UUID.randomUUID();
+            UUID id = UUID.randomUUID();
+
+            Budget existing = Budget.builder()
+                    .id(id)
+                    .user(User.of(budgetOwnerUserId))
+                    .updatedBy(User.of(budgetOwnerUserId))
+                    .period(BudgetPeriod.MONTHLY)
+                    .category(category)
+                    .allocated(500.0)
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+
+            when(budgetRepository.findById(id)).thenReturn(Optional.of(existing));
+            when(householdService.getHouseholdMembersUserIds(budgetOwnerUserId)).thenReturn(List.of(budgetOwnerUserId));
+
+            assertThatThrownBy(() -> budgetService.deleteBudgetById(id, userId))
+                    .isInstanceOf(ForbiddenException.class);
+
+            verify(budgetRepository, times(1)).findById(id);
+            verify(householdService, times(1)).getHouseholdMembersUserIds(budgetOwnerUserId);
+            verify(budgetRepository, never()).deleteById(any());
         }
     }
 

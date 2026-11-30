@@ -18,7 +18,7 @@ public interface JpaSyncChangeRepository extends JpaRepository<SyncChangeEntity,
     @Query("SELECT MAX(e.sequenceId) FROM SyncChangeEntity e WHERE e.userId = :userId")
     Optional<Long> findMaxSequenceIdByUserId(UUID userId);
 
-    @Query("SELECT e FROM SyncChangeEntity e WHERE e.userId = :userId AND e.sequenceId > :lastSequenceId ORDER BY e.sequenceId ASC")
+    @Query("SELECT e FROM SyncChangeEntity e WHERE e.userId = :userId AND e.sequenceId >= :lastSequenceId ORDER BY e.sequenceId ASC")
     Page<SyncChangeEntity> findByUserIdAndSequenceIdGreaterThanOrderBySequenceIdAscPaged(
             @Param("userId") UUID userId,
             @Param("lastSequenceId") Long lastSequenceId,
