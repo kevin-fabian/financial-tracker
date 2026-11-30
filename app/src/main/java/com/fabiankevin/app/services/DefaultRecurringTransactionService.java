@@ -147,10 +147,12 @@ public class DefaultRecurringTransactionService implements RecurringTransactionS
     @Transactional
     @Override
     public void deleteRecurringTransactionById(UUID id, UUID userId) {
-        int deleted = recurringTransactionRepository.deleteByIdAndUserId(id, userId);
-        if (deleted == 0) {
-            throw new NotFoundException("Recurring transaction not found");
-        }
+        RecurringTransaction existing = recurringTransactionRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Recurring transaction not found"));
+
+        householdService.validateHouseholdAccess(userId, existing.account().user().id());
+
+        recurringTransactionRepository.deleteByIdAndUserId(id, userId);
     }
 
     @Transactional
@@ -162,8 +164,10 @@ public class DefaultRecurringTransactionService implements RecurringTransactionS
     @Transactional
     @Override
     public RecurringTransactionSummary updateRecurringTransaction(UpdateRecurringTransactionCommand command) {
-        RecurringTransaction existing = recurringTransactionRepository.findByIdAndUserId(command.id(), command.userId())
+        RecurringTransaction existing = recurringTransactionRepository.findById(command.id())
                 .orElseThrow(() -> new NotFoundException("Recurring transaction not found"));
+
+        householdService.validateHouseholdAccess(command.userId(), existing.account().user().id());
 
         boolean newVariableAmount = Optional.ofNullable(command.variableAmount()).orElse(existing.variableAmount());
         double newAmount = Optional.ofNullable(command.amount()).orElse(existing.amount());

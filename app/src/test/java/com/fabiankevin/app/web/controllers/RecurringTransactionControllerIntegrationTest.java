@@ -16,6 +16,7 @@ import com.fabiankevin.app.models.recurring_transactions.RecurringTransaction;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionStatus;
 import com.fabiankevin.app.persistence.RecurringTransactionRepository;
 import com.fabiankevin.app.persistence.entities.TransactionEntity;
+import com.fabiankevin.app.persistence.jpa_repositories.JpaRecurringTransactionRepository;
 import com.fabiankevin.app.persistence.jpa_repositories.JpaTransactionRepository;
 import com.fabiankevin.app.services.EntitlementService;
 import com.fabiankevin.app.services.RecurringTransactionService;
@@ -96,6 +97,9 @@ class RecurringTransactionControllerIntegrationTest {
 
     @MockitoSpyBean
     private RecurringTransactionRepository recurringTransactionRepository;
+
+    @Autowired
+    private JpaRecurringTransactionRepository jpaRecurringTransactionRepository;
 
     @Autowired
     @Qualifier("defaultCategoryService")
@@ -486,6 +490,12 @@ class RecurringTransactionControllerIntegrationTest {
 
         @Autowired
         private JpaTransactionRepository jpaTransactionRepository;
+
+        @BeforeEach
+        void beforeEach() {
+            jpaTransactionRepository.deleteAll();
+            jpaRecurringTransactionRepository.deleteAll();
+        }
 
         @Test
         void givenRecurringTransactionsExist_thenReturnsListOfSummaries() throws Exception {
@@ -886,6 +896,70 @@ class RecurringTransactionControllerIntegrationTest {
                                             .claim("scope", List.of())
                                     )))
                     .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void givenUserNotInAccountHousehold_thenReturnsForbidden() throws Exception {
+            UUID partyLeaderId = UUID.randomUUID();
+            UUID outsiderId = UUID.randomUUID();
+
+            // Set up user mocks before party operations
+            when(userClient.getUserByEmail("invitee@example.com"))
+                    .thenReturn(User.builder().id(UUID.randomUUID()).firstName("Bob").lastName("Jones").build());
+            when(userClient.getUsersByIds(argThat(ids -> ids.contains(partyLeaderId) && ids.contains(outsiderId))))
+                    .thenReturn(
+                            List.of(
+                                    User.builder().id(partyLeaderId).firstName("Alice").lastName("Smith").build(),
+                                    User.builder().id(outsiderId).firstName("Charlie").lastName("Brown").build()
+                            )
+                    );
+
+            // Create household for partyLeaderId only (no one else is a member)
+            householdHelper.createHouseHold(partyLeaderId);
+
+            // Create a recurring transaction for the party leader
+            Category leaderCategory = createCategory(partyLeaderId, "GROCERIES", TransactionType.EXPENSE, "local_grocery_store");
+            Account leaderAccount = createAccount(partyLeaderId, "Cash Wallet");
+
+            CreateRecurringTransactionRequest leaderRequest = CreateRecurringTransactionRequest.builder()
+                    .description("Monthly subscription - Alice")
+                    .amount(15.99)
+                    .variableAmount(false)
+                    .categoryId(leaderCategory.id())
+                    .accountId(leaderAccount.id())
+                    .noEndDate(false)
+                    .dayOfMonth(15)
+                    .durationMonths(6)
+                    .build();
+
+            when(userClient.getUsersByIds(List.of(partyLeaderId)))
+                    .thenReturn(List.of(User.builder().id(partyLeaderId).firstName("Alice").lastName("Smith").build()));
+
+            MvcResult result = mockMvc.perform(post("/api/recurring-transactions")
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("USER"))
+                                    .jwt(jwt -> jwt
+                                            .audience(List.of("financial-tracker-test"))
+                                            .claim("sub", partyLeaderId)
+                                            .claim("scope", List.of())
+                                    ))
+                            .contentType("application/json")
+                            .content(jsonMapper.writeValueAsString(leaderRequest)))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+
+            String id = jsonMapper.readTree(result.getResponse().getContentAsString()).get("id").asText();
+
+            // Outsider tries to delete the party leader's recurring transaction
+            mockMvc.perform(MockMvcRequestBuilders.delete("/api/recurring-transactions/{id}", id)
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("USER"))
+                                    .jwt(jwt -> jwt
+                                            .audience(List.of("financial-tracker-test"))
+                                            .claim("sub", outsiderId)
+                                            .claim("scope", List.of())
+                                    )))
+                    .andExpect(status().isForbidden());
         }
     }
 
@@ -1531,6 +1605,76 @@ class RecurringTransactionControllerIntegrationTest {
                     .andExpect(jsonPath("$.updatedBy.firstName").value("John"))
                     .andExpect(jsonPath("$.updatedBy.lastName").value("Doe"))
                     .andExpect(jsonPath("$.updatedBy.initial").value("JD"));
+        }
+
+        @Test
+        void givenUserNotInAccountHousehold_thenReturnsForbidden() throws Exception {
+            UUID partyLeaderId = UUID.randomUUID();
+            UUID outsiderId = UUID.randomUUID();
+
+            // Set up user mocks before party operations
+            when(userClient.getUserByEmail("invitee@example.com"))
+                    .thenReturn(User.builder().id(UUID.randomUUID()).firstName("Bob").lastName("Jones").build());
+            when(userClient.getUsersByIds(argThat(ids -> ids.contains(partyLeaderId) && ids.contains(outsiderId))))
+                    .thenReturn(
+                            List.of(
+                                    User.builder().id(partyLeaderId).firstName("Alice").lastName("Smith").build(),
+                                    User.builder().id(outsiderId).firstName("Charlie").lastName("Brown").build()
+                            )
+                    );
+
+            // Create household for partyLeaderId only (no one else is a member)
+            householdHelper.createHouseHold(partyLeaderId);
+
+            // Create a recurring transaction for the party leader
+            Category leaderCategory = createCategory(partyLeaderId, "GROCERIES", TransactionType.EXPENSE, "local_grocery_store");
+            Account leaderAccount = createAccount(partyLeaderId, "Cash Wallet");
+
+            CreateRecurringTransactionRequest leaderRequest = CreateRecurringTransactionRequest.builder()
+                    .description("Monthly subscription - Alice")
+                    .amount(15.99)
+                    .variableAmount(false)
+                    .categoryId(leaderCategory.id())
+                    .accountId(leaderAccount.id())
+                    .noEndDate(false)
+                    .dayOfMonth(15)
+                    .durationMonths(6)
+                    .build();
+
+            when(userClient.getUsersByIds(List.of(partyLeaderId)))
+                    .thenReturn(List.of(User.builder().id(partyLeaderId).firstName("Alice").lastName("Smith").build()));
+
+            MvcResult result = mockMvc.perform(post("/api/recurring-transactions")
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("USER"))
+                                    .jwt(jwt -> jwt
+                                            .audience(List.of("financial-tracker-test"))
+                                            .claim("sub", partyLeaderId)
+                                            .claim("scope", List.of())
+                                    ))
+                            .contentType("application/json")
+                            .content(jsonMapper.writeValueAsString(leaderRequest)))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+
+            String id = jsonMapper.readTree(result.getResponse().getContentAsString()).get("id").asText();
+
+            // Outsider tries to patch the party leader's recurring transaction
+            PatchRecurringTransactionRequest patchRequest = PatchRecurringTransactionRequest.builder()
+                    .description("Updated subscription - Charlie tries to edit")
+                    .build();
+
+            mockMvc.perform(MockMvcRequestBuilders.patch("/api/recurring-transactions/{id}", id)
+                            .with(jwt()
+                                    .authorities(new SimpleGrantedAuthority("USER"))
+                                    .jwt(jwt -> jwt
+                                            .audience(List.of("financial-tracker-test"))
+                                            .claim("sub", outsiderId)
+                                            .claim("scope", List.of())
+                                    ))
+                            .contentType("application/json")
+                            .content(jsonMapper.writeValueAsString(patchRequest)))
+                    .andExpect(status().isForbidden());
         }
     }
 

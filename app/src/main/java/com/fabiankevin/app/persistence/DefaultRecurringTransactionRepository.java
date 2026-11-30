@@ -79,6 +79,12 @@ public class DefaultRecurringTransactionRepository implements RecurringTransacti
     }
 
     @Override
+    public Optional<RecurringTransaction> findById(UUID id) {
+        return jpaRecurringTransactionRepository.findById(id)
+                .map(RecurringTransactionEntity::toModel);
+    }
+
+    @Override
     public int deleteByIdAndUserId(UUID id, UUID userId) {
         return jpaRecurringTransactionRepository.deleteByIdAndAccountUserId(id, userId);
     }

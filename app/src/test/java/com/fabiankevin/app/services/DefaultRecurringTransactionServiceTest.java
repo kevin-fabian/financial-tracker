@@ -8,6 +8,8 @@ import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
 import com.fabiankevin.app.exceptions.InvalidAmountException;
+import com.fabiankevin.app.exceptions.NotFoundException;
+import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.Transaction;
 import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.enums.TransactionType;
@@ -46,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -342,7 +345,7 @@ class DefaultRecurringTransactionServiceTest {
                     .amount(25.99)
                     .build();
 
-            when(recurringTransactionRepository.findByIdAndUserId(recurringId, userId))
+            when(recurringTransactionRepository.findById(recurringId))
                     .thenReturn(Optional.of(existing));
             when(recurringTransactionRepository.update(any())).thenAnswer(invocation ->
                     ((RecurringTransaction) invocation.getArgument(0)).toBuilder().updatedAt(Instant.now()).build()
@@ -625,6 +628,208 @@ class DefaultRecurringTransactionServiceTest {
             service.deleteAllByUserId(userId);
 
             verify(recurringTransactionRepository, times(1)).deleteAllByUserId(userId);
+        }
+    }
+
+    @Nested
+    class DeleteRecurringTransactionById {
+        @Test
+        void givenExistingRecurringTransaction_thenDeletesSuccessfully() {
+            UUID userId = account.user().id();
+            UUID recurringId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            RecurringTransaction existing = RecurringTransaction.builder()
+                    .id(recurringId)
+                    .updatedById(userId)
+                    .description("Monthly subscription")
+                    .amount(15.99)
+                    .variableAmount(false)
+                    .category(category)
+                    .account(account)
+                    .dayOfMonth(15)
+                    .nextOccurrenceDate(LocalDate.of(2026, 8, 15))
+                    .endDate(LocalDate.of(2027, 8, 15))
+                    .status(RecurringTransactionStatus.ACTIVE)
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            when(recurringTransactionRepository.findById(recurringId))
+                    .thenReturn(Optional.of(existing));
+
+            service.deleteRecurringTransactionById(recurringId, userId);
+
+            verify(recurringTransactionRepository, times(1)).findById(recurringId);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, account.user().id());
+            verify(recurringTransactionRepository, times(1)).deleteByIdAndUserId(recurringId, userId);
+        }
+
+        @Test
+        void givenRecurringTransactionNotFound_thenThrowsNotFoundException() {
+            UUID userId = UUID.randomUUID();
+            UUID recurringId = UUID.randomUUID();
+
+            when(recurringTransactionRepository.findById(recurringId))
+                    .thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> service.deleteRecurringTransactionById(recurringId, userId))
+                    .isInstanceOf(NotFoundException.class)
+                    .hasMessageContaining("Recurring transaction not found");
+
+            verify(recurringTransactionRepository, times(1)).findById(recurringId);
+            verify(householdService, never()).validateHouseholdAccess(any(), any());
+            verify(recurringTransactionRepository, never()).deleteByIdAndUserId(any(), any());
+        }
+
+        @Test
+        void givenUserNotInAccountHousehold_thenThrowsForbiddenException() {
+            UUID userId = UUID.randomUUID();
+            UUID accountUserId = UUID.randomUUID();
+            UUID recurringId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            Account otherAccount = Account.builder()
+                    .id(UUID.randomUUID())
+                    .name("Other Account")
+                    .user(User.of(accountUserId))
+                    .currency(Currency.getInstance("USD"))
+                    .type(AccountType.CASH)
+                    .active(true)
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            RecurringTransaction existing = RecurringTransaction.builder()
+                    .id(recurringId)
+                    .updatedById(userId)
+                    .description("Monthly subscription")
+                    .amount(15.99)
+                    .variableAmount(false)
+                    .category(category)
+                    .account(otherAccount)
+                    .dayOfMonth(15)
+                    .nextOccurrenceDate(LocalDate.of(2026, 8, 15))
+                    .endDate(LocalDate.of(2027, 8, 15))
+                    .status(RecurringTransactionStatus.ACTIVE)
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            when(recurringTransactionRepository.findById(recurringId))
+                    .thenReturn(Optional.of(existing));
+            doThrow(new ForbiddenException("User is not a member of the household that owns this resource"))
+                    .when(householdService).validateHouseholdAccess(userId, accountUserId);
+
+            assertThatThrownBy(() -> service.deleteRecurringTransactionById(recurringId, userId))
+                    .isInstanceOf(ForbiddenException.class);
+
+            verify(recurringTransactionRepository, times(1)).findById(recurringId);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, accountUserId);
+            verify(recurringTransactionRepository, never()).deleteByIdAndUserId(any(), any());
+        }
+    }
+
+    @Nested
+    class UpdateRecurringTransactionHouseholdAccess {
+        @Test
+        void givenUserInAccountHousehold_thenUpdatesSuccessfully() {
+            UUID userId = account.user().id();
+            UUID recurringId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            RecurringTransaction existing = RecurringTransaction.builder()
+                    .id(recurringId)
+                    .updatedById(userId)
+                    .description("Monthly subscription")
+                    .amount(15.99)
+                    .variableAmount(false)
+                    .category(category)
+                    .account(account)
+                    .dayOfMonth(15)
+                    .nextOccurrenceDate(LocalDate.of(2026, 8, 15))
+                    .endDate(LocalDate.of(2027, 8, 15))
+                    .status(RecurringTransactionStatus.ACTIVE)
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            UpdateRecurringTransactionCommand updateCommand = UpdateRecurringTransactionCommand.builder()
+                    .id(recurringId)
+                    .userId(userId)
+                    .description("Updated subscription")
+                    .build();
+
+            when(recurringTransactionRepository.findById(recurringId))
+                    .thenReturn(Optional.of(existing));
+            when(recurringTransactionRepository.update(any())).thenAnswer(invocation ->
+                    ((RecurringTransaction) invocation.getArgument(0)).toBuilder().updatedAt(Instant.now()).build()
+            );
+            when(userClient.getUsersByIds(List.of(userId))).thenReturn(List.of(
+                    User.builder().id(userId).firstName("John").lastName("Doe").build()
+            ));
+
+            RecurringTransactionSummary summary = service.updateRecurringTransaction(updateCommand);
+
+            assertEquals(recurringId, summary.id(), "id should be preserved");
+            assertEquals("Updated subscription", summary.description(), "description should be updated");
+
+            verify(recurringTransactionRepository, times(1)).findById(recurringId);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, account.user().id());
+            verify(recurringTransactionRepository, times(1)).update(any());
+        }
+
+        @Test
+        void givenUserNotInAccountHousehold_thenThrowsForbiddenException() {
+            UUID userId = UUID.randomUUID();
+            UUID accountUserId = UUID.randomUUID();
+            UUID recurringId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            Account otherAccount = Account.builder()
+                    .id(UUID.randomUUID())
+                    .name("Other Account")
+                    .user(User.of(accountUserId))
+                    .currency(Currency.getInstance("USD"))
+                    .type(AccountType.CASH)
+                    .active(true)
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            RecurringTransaction existing = RecurringTransaction.builder()
+                    .id(recurringId)
+                    .updatedById(userId)
+                    .description("Monthly subscription")
+                    .amount(15.99)
+                    .variableAmount(false)
+                    .category(category)
+                    .account(otherAccount)
+                    .dayOfMonth(15)
+                    .nextOccurrenceDate(LocalDate.of(2026, 8, 15))
+                    .endDate(LocalDate.of(2027, 8, 15))
+                    .status(RecurringTransactionStatus.ACTIVE)
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            UpdateRecurringTransactionCommand updateCommand = UpdateRecurringTransactionCommand.builder()
+                    .id(recurringId)
+                    .userId(userId)
+                    .description("Updated subscription")
+                    .build();
+
+            when(recurringTransactionRepository.findById(recurringId))
+                    .thenReturn(Optional.of(existing));
+            doThrow(new ForbiddenException("User is not a member of the household that owns this resource"))
+                    .when(householdService).validateHouseholdAccess(userId, accountUserId);
+
+            assertThatThrownBy(() -> service.updateRecurringTransaction(updateCommand))
+                    .isInstanceOf(ForbiddenException.class);
+
+            verify(recurringTransactionRepository, times(1)).findById(recurringId);
+            verify(householdService, times(1)).validateHouseholdAccess(userId, accountUserId);
+            verify(recurringTransactionRepository, never()).update(any());
         }
     }
 }

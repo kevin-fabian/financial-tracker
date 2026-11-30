@@ -22,6 +22,8 @@ public interface RecurringTransactionRepository {
 
     Stream<RecurringTransaction> streamDueRecurringTransactions(LocalDate now);
 
+    Optional<RecurringTransaction> findById(UUID id);
+
     int deleteByIdAndUserId(UUID id, UUID userId);
 
     Optional<RecurringTransaction> findByIdAndUserId(UUID id, UUID userId);
