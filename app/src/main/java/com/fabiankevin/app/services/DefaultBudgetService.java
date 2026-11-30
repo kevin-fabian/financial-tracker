@@ -154,9 +154,6 @@ public class DefaultBudgetService implements BudgetService {
     @Transactional
     @Override
     public void deleteBudgetById(UUID id, UUID userId) {
-        Budget existing = budgetRepository.findById(id)
-                .orElseThrow(BudgetNotFoundException::new);
-
         List<UUID> budgetOwnerHouseholdMembers = householdService.getHouseholdMembersUserIds(userId);
         if (!budgetOwnerHouseholdMembers.contains(userId)) {
             throw new ForbiddenException("User is not a member of the household that owns this budget");

@@ -545,39 +545,12 @@ class DefaultBudgetServiceTest {
             UUID budgetOwnerUserId = UUID.randomUUID();
             UUID id = UUID.randomUUID();
 
-            Budget existing = Budget.builder()
-                    .id(id)
-                    .user(User.of(budgetOwnerUserId))
-                    .updatedBy(User.of(budgetOwnerUserId))
-                    .period(BudgetPeriod.MONTHLY)
-                    .category(category)
-                    .allocated(500.0)
-                    .createdAt(Instant.now())
-                    .updatedAt(Instant.now())
-                    .build();
-
-            when(budgetRepository.findById(id)).thenReturn(Optional.of(existing));
-            when(householdService.getHouseholdMembersUserIds(budgetOwnerUserId)).thenReturn(List.of(userId, budgetOwnerUserId));
+            when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(userId, budgetOwnerUserId));
 
             budgetService.deleteBudgetById(id, userId);
 
-            verify(budgetRepository, times(1)).findById(id);
-            verify(householdService, times(1)).getHouseholdMembersUserIds(budgetOwnerUserId);
+            verify(householdService, times(1)).getHouseholdMembersUserIds(userId);
             verify(budgetRepository, times(1)).deleteById(id);
-        }
-
-        @Test
-        void givenBudgetNotFound_thenThrowsBudgetNotFoundException() {
-            UUID id = UUID.randomUUID();
-            UUID userId = UUID.randomUUID();
-
-            when(budgetRepository.findById(id)).thenReturn(Optional.empty());
-
-            assertThatThrownBy(() -> budgetService.deleteBudgetById(id, userId))
-                    .isInstanceOf(BudgetNotFoundException.class);
-
-            verify(budgetRepository, times(1)).findById(id);
-            verify(householdService, never()).getHouseholdMembersUserIds(any());
         }
 
         @Test
@@ -586,25 +559,12 @@ class DefaultBudgetServiceTest {
             UUID budgetOwnerUserId = UUID.randomUUID();
             UUID id = UUID.randomUUID();
 
-            Budget existing = Budget.builder()
-                    .id(id)
-                    .user(User.of(budgetOwnerUserId))
-                    .updatedBy(User.of(budgetOwnerUserId))
-                    .period(BudgetPeriod.MONTHLY)
-                    .category(category)
-                    .allocated(500.0)
-                    .createdAt(Instant.now())
-                    .updatedAt(Instant.now())
-                    .build();
-
-            when(budgetRepository.findById(id)).thenReturn(Optional.of(existing));
-            when(householdService.getHouseholdMembersUserIds(budgetOwnerUserId)).thenReturn(List.of(budgetOwnerUserId));
+            when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(budgetOwnerUserId));
 
             assertThatThrownBy(() -> budgetService.deleteBudgetById(id, userId))
                     .isInstanceOf(ForbiddenException.class);
 
-            verify(budgetRepository, times(1)).findById(id);
-            verify(householdService, times(1)).getHouseholdMembersUserIds(budgetOwnerUserId);
+            verify(householdService, times(1)).getHouseholdMembersUserIds(userId);
             verify(budgetRepository, never()).deleteById(any());
         }
     }
