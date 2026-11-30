@@ -7,7 +7,6 @@ import com.fabiankevin.app.categories.domain.exceptions.CategoryNotFoundExceptio
 import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
-import com.fabiankevin.app.exceptions.DailyTransactionLimitExceededException;
 import com.fabiankevin.app.exceptions.InvalidAmountException;
 import com.fabiankevin.app.exceptions.TransactionNotFoundException;
 import com.fabiankevin.app.models.Page;
@@ -28,7 +27,6 @@ import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -47,7 +45,6 @@ public class DefaultTransactionService implements TransactionService {
     private final TransactionRepository transactionRepository;
     private final Map<SummaryType, SummaryGenerator> generators;
     private final HouseholdRepository householdRepository;
-    private final int dailyTransactionLimit;
     private final UserClient userClient;
     private final HouseholdService householdService;
 
@@ -57,7 +54,6 @@ public class DefaultTransactionService implements TransactionService {
             TransactionRepository transactionRepository,
             List<SummaryGenerator> generators,
             HouseholdRepository householdRepository,
-            int dailyTransactionLimit,
             UserClient userClient,
             HouseholdService householdService) {
         this.accountRepository = accountRepository;
@@ -69,7 +65,6 @@ public class DefaultTransactionService implements TransactionService {
                         Function.identity()
                 ));
         this.householdRepository = householdRepository;
-        this.dailyTransactionLimit = dailyTransactionLimit;
         this.userClient = userClient;
         this.householdService = householdService;
     }
@@ -109,11 +104,6 @@ public class DefaultTransactionService implements TransactionService {
     @Override
     public Transaction addTransaction(AddTransactionCommand command) {
         UUID userId = command.userId();
-        LocalDate today = LocalDate.now();
-        long existingCount = transactionRepository.countByUserIdAndCreatedAtOnDate(userId, today);
-        if (existingCount >= dailyTransactionLimit) {
-            throw new DailyTransactionLimitExceededException(dailyTransactionLimit);
-        }
         if (command.amount() <= 0) {
             throw new InvalidAmountException("amount must be greater than zero");
         }

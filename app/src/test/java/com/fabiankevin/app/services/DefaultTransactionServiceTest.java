@@ -79,7 +79,6 @@ class DefaultTransactionServiceTest {
                 transactionRepository,
                 summaryGenerators,
                 householdRepository,
-                100,
                 userClient,
                 householdService
         );

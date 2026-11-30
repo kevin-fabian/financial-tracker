@@ -11,7 +11,6 @@ import com.fabiankevin.app.services.HouseholdService;
 import com.fabiankevin.app.services.StatsService;
 import com.fabiankevin.app.services.summaries.SummaryGenerator;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -34,7 +33,6 @@ public class AppConfig {
             TransactionRepository transactionRepository,
             List<SummaryGenerator> generators,
             HouseholdRepository householdRepository,
-            @Value("${transaction.daily-limit:100}") int dailyTransactionLimit,
             UserClient userClient,
             HouseholdService householdService) {
         return new DefaultTransactionService(
@@ -43,7 +41,6 @@ public class AppConfig {
                 transactionRepository,
                 generators,
                 householdRepository,
-                dailyTransactionLimit,
                 userClient,
                 householdService);
     }

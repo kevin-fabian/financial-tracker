@@ -111,7 +111,6 @@ class DefaultTransactionRepositoryTest {
                     transactionRepository,
                     List.of(),
                     householdRepository,
-                    100,
                     userClient,
                     householdService);
         }
