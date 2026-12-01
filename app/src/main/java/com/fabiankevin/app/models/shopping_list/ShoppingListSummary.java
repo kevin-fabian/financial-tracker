@@ -27,7 +27,8 @@ public record ShoppingListSummary(
         Double finalAmount,
         Instant completedAt,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        List<UUID> sharedWithUserIds) {
 
     public ShoppingList toModel() {
         return ShoppingList.builder()
@@ -40,7 +41,7 @@ public record ShoppingListSummary(
                         .map(ShoppingItemSummary::toModel)
                         .toList())
                 .userId(Optional.ofNullable(user).map(User::id).orElse(null))
-                .sharedWithUserIds(new ArrayList<>())
+                .sharedWithUserIds(Optional.ofNullable(sharedWithUserIds).orElse(new ArrayList<>()))
                 .budget(budget)
                 .finalAmount(finalAmount)
                 .completedAt(completedAt)

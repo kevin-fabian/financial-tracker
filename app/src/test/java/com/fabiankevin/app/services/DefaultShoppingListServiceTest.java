@@ -3,8 +3,6 @@ package com.fabiankevin.app.services;
 import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
-import com.fabiankevin.app.events.EventPublisher;
-import com.fabiankevin.app.events.dtos.ShoppingListEventPayload;
 import com.fabiankevin.app.exceptions.EmptyShoppingListException;
 import com.fabiankevin.app.exceptions.InvalidNotesException;
 import com.fabiankevin.app.exceptions.ShoppingItemNotFoundException;
@@ -12,7 +10,6 @@ import com.fabiankevin.app.exceptions.ShoppingListNotFoundException;
 import com.fabiankevin.app.exceptions.UnpurchasedItemsException;
 import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.User;
-import com.fabiankevin.app.models.enums.EventAction;
 import com.fabiankevin.app.models.enums.ItemPriority;
 import com.fabiankevin.app.models.enums.ShoppingListStatus;
 import com.fabiankevin.app.models.enums.TransactionType;
@@ -46,9 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -60,14 +55,11 @@ class DefaultShoppingListServiceTest {
     private final ShoppingItemRepository shoppingItemRepository = mock(ShoppingItemRepository.class);
     private final CategoryRepository categoryRepository = mock(CategoryRepository.class);
     private final UserClient userClient = mock(UserClient.class);
-    private final EventPublisher shoppingListEventPublisher = mock(EventPublisher.class);
-
     private final ShoppingListService shoppingListService = new DefaultShoppingListService(
             shoppingListRepository,
             shoppingItemRepository,
             categoryRepository,
-            userClient,
-            shoppingListEventPublisher
+            userClient
     );
 
     @Nested
@@ -122,48 +114,6 @@ class DefaultShoppingListServiceTest {
             verify(shoppingListRepository, times(1)).save(captor.capture());
             assertEquals(ShoppingListStatus.ACTIVE, captor.getValue().status());
             verify(userClient, times(1)).getUsersByIds(List.of(userId));
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
-        }
-
-        @Test
-        void givenCommandWithSharedUserIds_shouldPublishEvents() {
-            UUID userId = UUID.randomUUID();
-            UUID sharedUserId1 = UUID.randomUUID();
-            UUID sharedUserId2 = UUID.randomUUID();
-            CreateShoppingListCommand command = CreateShoppingListCommand.builder()
-                    .name("Groceries")
-                    .description("Weekly groceries")
-                    .userId(userId)
-                    .budget(200.0)
-                    .sharedWithUserIds(List.of(sharedUserId1, sharedUserId2))
-                    .build();
-
-            UUID generatedId = UUID.randomUUID();
-            when(shoppingListRepository.save(any())).thenAnswer(invocation ->
-                    ((ShoppingList) invocation.getArgument(0)).toBuilder().id(generatedId).build()
-            );
-            when(userClient.getUsersByIds(List.of(userId)))
-                    .thenReturn(List.of(User.builder().id(userId).firstName("John").lastName("Doe").build()));
-            when(categoryRepository.findByIdAndUserId(any(), any()))
-                    .thenReturn(Optional.of(Category.builder()
-                                    .id(command.categoryId())
-                                    .name("Groceries")
-                                    .type(TransactionType.EXPENSE)
-                                    .build()));
-
-            ShoppingListSummary created = shoppingListService.createShoppingList(command);
-
-            // identity & ownership
-            assertEquals(generatedId, created.id(), "id should be generated");
-            assertEquals(userId, created.user().id(), "user should be enriched from UserClient");
-
-            // Event publisher should receive events for all shared users
-            verify(shoppingListEventPublisher, times(2)).publish(
-                    argThat(id -> id.equals(sharedUserId1) || id.equals(sharedUserId2)),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.SHOPPING_LIST_CREATED)
-            );
         }
 
         @Test
@@ -267,68 +217,6 @@ class DefaultShoppingListServiceTest {
             assertEquals(category, savedList.category(), "saved category should be updated");
 
             verify(userClient, times(1)).getUsersByIds(List.of(userId));
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
-        }
-
-        @Test
-        void givenUpdateWithSharedUserIds_shouldPublishEvents() {
-            UUID userId = UUID.randomUUID();
-            UUID shoppingListId = UUID.randomUUID();
-            UUID categoryId = UUID.randomUUID();
-            UUID sharedUserId1 = UUID.randomUUID();
-            UUID sharedUserId2 = UUID.randomUUID();
-            Instant now = Instant.now();
-
-            Category category = Category.builder()
-                    .id(categoryId)
-                    .name("Updated Category")
-                    .type(TransactionType.EXPENSE)
-                    .build();
-
-            ShoppingList existing = ShoppingList.builder()
-                    .id(shoppingListId)
-                    .name("Old Name")
-                    .description("Old description")
-                    .status(ShoppingListStatus.ACTIVE)
-                    .userId(userId)
-                    .sharedWithUserIds(List.of(sharedUserId1, sharedUserId2))
-                    .budget(100.0)
-                    .category(category)
-                    .items(new ArrayList<>())
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            UpdateShoppingListCommand command = UpdateShoppingListCommand.builder()
-                    .shoppingListId(shoppingListId)
-                    .userId(userId)
-                    .name("New Name")
-                    .description("New description")
-                    .budget(500.0)
-                    .categoryId(categoryId)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
-            when(shoppingListRepository.update(any())).thenAnswer(invocation ->
-                    ((ShoppingList) invocation.getArgument(0)).toBuilder().category(category).build()
-            );
-            when(userClient.getUsersByIds(List.of(userId)))
-                    .thenReturn(List.of(User.builder().id(userId).firstName("Jane").lastName("Smith").build()));
-            when(categoryRepository.findByIdAndUserId(eq(categoryId), eq(userId)))
-                    .thenReturn(Optional.of(category));
-
-            ShoppingListSummary updated = shoppingListService.updateShoppingList(command);
-
-            assertEquals(shoppingListId, updated.id(), "id should be preserved");
-            assertEquals("New Name", updated.name(), "name should be updated");
-
-            // Event publisher should receive events for all shared users
-            verify(shoppingListEventPublisher, times(2)).publish(
-                    argThat(id -> id.equals(sharedUserId1) || id.equals(sharedUserId2)),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.SHOPPING_LIST_UPDATED)
-            );
         }
 
         @Test
@@ -348,7 +236,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.updateShoppingList(command));
 
             verify(shoppingListRepository, never()).save(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
     }
 
@@ -415,63 +302,6 @@ class DefaultShoppingListServiceTest {
             verify(shoppingItemRepository, times(1)).save(captor.capture(), eq(existing));
             ShoppingItem savedItem = captor.getValue();
             assertEquals("Milk", savedItem.name(), "saved item name should match");
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
-        }
-
-        @Test
-        void givenExistingListWithSharedUserIds_shouldPublishEvents() {
-            UUID shoppingListId = UUID.randomUUID();
-            UUID addedBy = UUID.randomUUID();
-            UUID sharedUserId1 = UUID.randomUUID();
-            UUID sharedUserId2 = UUID.randomUUID();
-            ShoppingList existing = ShoppingList.builder()
-                    .id(shoppingListId)
-                    .name("Groceries")
-                    .status(ShoppingListStatus.ACTIVE)
-                    .userId(addedBy)
-                    .sharedWithUserIds(List.of(sharedUserId1, sharedUserId2))
-                    .createdAt(Instant.now())
-                    .updatedAt(Instant.now())
-                    .build();
-
-            CreateShoppingItemCommand command = CreateShoppingItemCommand.builder()
-                    .name("Milk")
-                    .category("Dairy")
-                    .quantity(2.0)
-                    .unit("liters")
-                    .price(3.5)
-                    .notes("Whole milk")
-                    .addedBy(addedBy)
-                    .shoppingListId(shoppingListId)
-                    .priority(ItemPriority.HIGH)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
-            when(shoppingItemRepository.save(any(ShoppingItem.class), any(ShoppingList.class))).thenAnswer(invocation ->
-                    ((ShoppingItem) invocation.getArgument(0)).toBuilder().id(UUID.randomUUID()).build()
-            );
-            when(shoppingListRepository.update(any())).thenAnswer(invocation -> {
-                ShoppingList s = invocation.getArgument(0);
-                List<ShoppingItem> items = new ArrayList<>(s.items());
-                ShoppingItem last = items.getLast();
-                items.set(items.size() - 1, last.toBuilder().id(UUID.randomUUID()).build());
-                return s.toBuilder().items(items).build();
-            });
-            when(userClient.getUsersByIds(any()))
-                    .thenReturn(List.of(User.builder().id(addedBy).firstName("John").lastName("Doe").build()));
-
-            ShoppingItemSummary added = shoppingListService.addShoppingItem(command);
-
-            assertNotNull(added.id(), "id should be generated");
-            assertEquals("Milk", added.name(), "name should match command");
-
-            // Event publisher should receive events for all shared users
-            verify(shoppingListEventPublisher, times(2)).publish(
-                    argThat(id -> id.equals(sharedUserId1) || id.equals(sharedUserId2)),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.ITEM_ADDED)
-            );
         }
 
         @Test
@@ -551,15 +381,6 @@ class DefaultShoppingListServiceTest {
             ArgumentCaptor<ShoppingItem> captor = ArgumentCaptor.forClass(ShoppingItem.class);
             verify(shoppingItemRepository, times(1)).save(captor.capture(), eq(existing));
             assertEquals("Milk", captor.getValue().name(), "saved item name should match");
-
-            // Event publisher should receive the full list summary (all items) for shared users
-            verify(shoppingListEventPublisher, times(1)).publish(
-                    eq(sharedUserId),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.ITEM_ADDED
-                                    && p.data().items().size() == 2)
-            );
         }
 
         @Test
@@ -663,7 +484,6 @@ class DefaultShoppingListServiceTest {
             ArgumentCaptor<ShoppingItem> captor = ArgumentCaptor.forClass(ShoppingItem.class);
             verify(shoppingItemRepository, times(1)).save(captor.capture(), eq(existing));
             assertEquals("Milk", captor.getValue().name(), "saved item name should match");
-            verify(shoppingListEventPublisher, times(1)).publish(eq(sharedUser), any());
         }
 
         @Test
@@ -699,7 +519,6 @@ class DefaultShoppingListServiceTest {
 
             verify(shoppingItemRepository, never()).save(any(), any());
             verify(shoppingListRepository, never()).update(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
     }
 
@@ -733,48 +552,6 @@ class DefaultShoppingListServiceTest {
             ArgumentCaptor<UUID> idCaptor = ArgumentCaptor.forClass(UUID.class);
             verify(shoppingListRepository, times(1)).deleteById(idCaptor.capture());
             assertEquals(shoppingListId, idCaptor.getValue(), "repository should receive the correct id");
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
-        }
-
-        @Test
-        void givenListWithSharedUserIds_shouldPublishEvents() {
-            UUID shoppingListId = UUID.randomUUID();
-            UUID userId = UUID.randomUUID();
-            UUID sharedUserId1 = UUID.randomUUID();
-            UUID sharedUserId2 = UUID.randomUUID();
-            Instant now = Instant.now();
-
-            ShoppingList existing = ShoppingList.builder()
-                    .id(shoppingListId)
-                    .name("Groceries")
-                    .status(ShoppingListStatus.ACTIVE)
-                    .userId(userId)
-                    .sharedWithUserIds(List.of(sharedUserId1, sharedUserId2))
-                    .items(new ArrayList<>())
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            DeleteShoppingListCommand command = DeleteShoppingListCommand.builder()
-                    .shoppingListId(shoppingListId)
-                    .userId(userId)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
-
-            shoppingListService.deleteShoppingList(command);
-
-            ArgumentCaptor<UUID> idCaptor = ArgumentCaptor.forClass(UUID.class);
-            verify(shoppingListRepository, times(1)).deleteById(idCaptor.capture());
-            assertEquals(shoppingListId, idCaptor.getValue(), "repository should receive the correct id");
-
-            // Event publisher should receive events for all shared users
-            verify(shoppingListEventPublisher, times(2)).publish(
-                    argThat(id -> id.equals(sharedUserId1) || id.equals(sharedUserId2)),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.SHOPPING_LIST_DELETED)
-            );
         }
 
         @Test
@@ -793,7 +570,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.deleteShoppingList(command));
 
             verify(shoppingListRepository, never()).deleteById(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -827,14 +603,6 @@ class DefaultShoppingListServiceTest {
             ArgumentCaptor<UUID> idCaptor = ArgumentCaptor.forClass(UUID.class);
             verify(shoppingListRepository, times(1)).deleteById(idCaptor.capture());
             assertEquals(shoppingListId, idCaptor.getValue(), "repository should receive the correct id");
-
-            // Event publisher should receive events for all shared users
-            verify(shoppingListEventPublisher, times(2)).publish(
-                    argThat(id -> id.equals(sharedUserId1) || id.equals(sharedUserId2)),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.SHOPPING_LIST_DELETED)
-            );
         }
 
         @Test
@@ -864,7 +632,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.deleteShoppingList(command));
 
             verify(shoppingListRepository, never()).deleteById(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
     }
 
@@ -960,7 +727,6 @@ class DefaultShoppingListServiceTest {
             assertNotNull(savedList.completedAt(), "saved completedAt should be set");
 
             verify(userClient, times(1)).getUsersByIds(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -1054,89 +820,6 @@ class DefaultShoppingListServiceTest {
             assertEquals(ShoppingListStatus.COMPLETED, savedList.status(), "saved status should be COMPLETED");
             assertEquals(6.0, savedList.finalAmount(), "saved finalAmount should match command");
             assertNotNull(savedList.completedAt(), "saved completedAt should be set");
-
-            // Event publisher should receive an event for the shared user
-            verify(shoppingListEventPublisher, times(1)).publish(
-                    eq(sharedUser),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.SHOPPING_LIST_COMPLETED)
-            );
-        }
-
-        @Test
-        void givenAllItemsPurchasedWithSharedUserIds_shouldPublishEvents() {
-            UUID shoppingListId = UUID.randomUUID();
-            UUID userId = UUID.randomUUID();
-            UUID sharedUserId1 = UUID.randomUUID();
-            UUID sharedUserId2 = UUID.randomUUID();
-            UUID addedBy = UUID.randomUUID();
-            Instant now = Instant.now();
-
-            ShoppingItem item1 = ShoppingItem.builder()
-                    .id(UUID.randomUUID())
-                    .name("Milk")
-                    .category("Dairy")
-                    .quantity(2.0)
-                    .unit("liters")
-                    .price(3.5)
-                    .purchased(true)
-                    .priority(ItemPriority.HIGH)
-                    .addedBy(addedBy)
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            ShoppingItem item2 = ShoppingItem.builder()
-                    .id(UUID.randomUUID())
-                    .name("Bread")
-                    .category("Bakery")
-                    .quantity(1.0)
-                    .unit("loaf")
-                    .price(2.5)
-                    .purchased(true)
-                    .priority(ItemPriority.HIGH)
-                    .addedBy(addedBy)
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            ShoppingList existing = ShoppingList.builder()
-                    .id(shoppingListId)
-                    .name("Groceries")
-                    .status(ShoppingListStatus.ACTIVE)
-                    .userId(userId)
-                    .sharedWithUserIds(List.of(sharedUserId1, sharedUserId2))
-                    .items(List.of(item1, item2))
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            CompleteShoppingListCommand command = CompleteShoppingListCommand.builder()
-                    .shoppingListId(shoppingListId)
-                    .finalAmount(6.0)
-                    .userId(userId)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
-            when(shoppingListRepository.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
-            when(userClient.getUsersByIds(any())).thenReturn(List.of(
-                    User.builder().id(userId).firstName("John").lastName("Doe").build(),
-                    User.builder().id(addedBy).firstName("Jane").lastName("Smith").build()
-            ));
-
-            ShoppingListSummary completed = shoppingListService.completeShoppingList(command);
-
-            assertEquals(shoppingListId, completed.id(), "id should be preserved");
-            assertEquals(ShoppingListStatus.COMPLETED, completed.status(), "status should be COMPLETED");
-
-            // Event publisher should receive events for all shared users
-            verify(shoppingListEventPublisher, times(2)).publish(
-                    argThat(id -> id.equals(sharedUserId1) || id.equals(sharedUserId2)),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.SHOPPING_LIST_COMPLETED)
-            );
         }
 
         @Test
@@ -1156,7 +839,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.completeShoppingList(command));
 
             verify(shoppingListRepository, never()).save(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -1188,7 +870,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.completeShoppingList(command));
 
             verify(shoppingListRepository, never()).update(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -1219,7 +900,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.completeShoppingList(command));
 
             verify(shoppingListRepository, never()).save(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -1279,7 +959,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.completeShoppingList(command));
 
             verify(shoppingListRepository, never()).save(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
     }
 
@@ -1363,7 +1042,6 @@ class DefaultShoppingListServiceTest {
             assertTrue(savedItem.purchased(), "saved purchased should be true");
 
             verify(userClient, times(1)).getUsersByIds(List.of(addedBy));
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -1439,13 +1117,6 @@ class DefaultShoppingListServiceTest {
             assertTrue(savedItem.purchased(), "saved purchased should be true");
 
             verify(userClient, times(1)).getUsersByIds(List.of(sharedUser));
-            // Event publisher should receive an event for the shared user
-            verify(shoppingListEventPublisher, times(1)).publish(
-                    eq(sharedUser),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.ITEM_UPDATED)
-            );
         }
 
         @Test
@@ -1520,96 +1191,6 @@ class DefaultShoppingListServiceTest {
             assertEquals(itemId, updated.id(), "id should be preserved");
             assertTrue(updated.purchased(), "purchased should be updated to true");
             assertEquals("Milk", updated.name(), "name should be unchanged");
-
-            // Event publisher should receive the full list summary (all items) for shared users
-            verify(shoppingListEventPublisher, times(1)).publish(
-                    eq(sharedUserId),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.ITEM_UPDATED
-                                    && p.data().items().size() == 2)
-            );
-        }
-
-        @Test
-        void givenExistingListWithSharedUserIds_shouldPublishEvents() {
-            // Given
-            UUID shoppingListId = UUID.randomUUID();
-            UUID userId = UUID.randomUUID();
-            UUID itemId = UUID.randomUUID();
-            UUID addedBy = UUID.randomUUID();
-            UUID otherItemId = UUID.randomUUID();
-            Instant now = Instant.now();
-            List<UUID> sharedUserIds = List.of(UUID.randomUUID(), UUID.randomUUID());
-
-            ShoppingItem existingItem = ShoppingItem.builder()
-                    .id(itemId)
-                    .name("Milk")
-                    .category("Dairy")
-                    .quantity(2.0)
-                    .unit("liters")
-                    .price(3.5)
-                    .purchased(false)
-                    .priority(ItemPriority.HIGH)
-                    .notes("Whole milk")
-                    .addedBy(addedBy)
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            ShoppingItem otherItem = ShoppingItem.builder()
-                    .id(otherItemId)
-                    .name("Bread")
-                    .category("Bakery")
-                    .quantity(1.0)
-                    .unit("loaf")
-                    .price(2.5)
-                    .purchased(true)
-                    .priority(ItemPriority.MEDIUM)
-                    .addedBy(addedBy)
-                    .createdAt(now.minusSeconds(300))
-                    .updatedAt(now.minusSeconds(300))
-                    .build();
-
-            ShoppingList existing = ShoppingList.builder()
-                    .id(shoppingListId)
-                    .name("Groceries")
-                    .status(ShoppingListStatus.ACTIVE)
-                    .userId(userId)
-                    .items(List.of(existingItem, otherItem))
-                    .sharedWithUserIds(sharedUserIds)
-                    .createdAt(now.minusSeconds(600))
-                    .updatedAt(now)
-                    .build();
-
-            UpdateShoppingItemCommand command = UpdateShoppingItemCommand.builder()
-                    .shoppingListId(shoppingListId)
-                    .itemId(itemId)
-                    .userId(userId)
-                    .purchased(true)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
-            when(shoppingListRepository.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
-            when(shoppingItemRepository.update(any(ShoppingItem.class), any(ShoppingList.class)))
-                    .thenAnswer(invocation -> invocation.getArgument(0));
-            when(userClient.getUsersByIds(any())).thenReturn(List.of(
-                    User.builder().id(addedBy).firstName("Jane").lastName("Smith").build(),
-                    User.builder().id(userId).firstName("John").lastName("Doe").build()
-            ));
-
-            ShoppingItemSummary updated = shoppingListService.updateShoppingItem(command);
-
-            // Verify returned item
-            assertEquals(itemId, updated.id(), "id should be preserved");
-            assertTrue(updated.purchased(), "purchased should be updated to true");
-            assertEquals("Milk", updated.name(), "name should be unchanged");
-
-            // Event published to all shared users
-            verify(shoppingListEventPublisher, times(2)).publish(any(), any());
-            verify(shoppingListEventPublisher, atLeastOnce()).publish(argThat(targetId ->
-                            targetId.equals(sharedUserIds.getFirst()) || targetId.equals(sharedUserIds.get(1))
-            ), any());
         }
 
         @Test
@@ -1631,7 +1212,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.updateShoppingItem(command));
 
             verify(shoppingListRepository, never()).save(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -1679,7 +1259,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.updateShoppingItem(command));
 
             verify(shoppingListRepository, never()).update(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -1727,7 +1306,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.updateShoppingItem(command));
 
             verify(shoppingListRepository, never()).save(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
     }
 
@@ -1797,14 +1375,6 @@ class DefaultShoppingListServiceTest {
 
             // verify item was deleted from item repository
             verify(shoppingItemRepository, times(1)).deleteById(itemId);
-
-            // verify event published with ITEM_REMOVED action
-            verify(shoppingListEventPublisher, times(1)).publish(
-                    eq(otherUserId),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.ITEM_REMOVED)
-            );
         }
 
         @Test
@@ -1872,89 +1442,6 @@ class DefaultShoppingListServiceTest {
 
             // verify item was deleted from item repository
             verify(shoppingItemRepository, times(1)).deleteById(itemId);
-
-            // Event publisher should receive the full list summary (all remaining items) for shared users
-            verify(shoppingListEventPublisher, times(1)).publish(
-                    eq(sharedUserId),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.ITEM_REMOVED
-                                    && p.data().items().size() == 1)
-            );
-        }
-
-        @Test
-        void givenExistingListWithSharedUserIds_shouldPublishEvents() {
-            // Given
-            UUID shoppingListId = UUID.randomUUID();
-            UUID userId = UUID.randomUUID();
-            UUID itemId = UUID.randomUUID();
-            UUID otherItemId = UUID.randomUUID();
-            UUID addedBy = UUID.randomUUID();
-            Instant now = Instant.now();
-            List<UUID> sharedUserIds = List.of(UUID.randomUUID(), UUID.randomUUID());
-
-            ShoppingItem item1 = ShoppingItem.builder()
-                    .id(itemId)
-                    .name("Milk")
-                    .category("Dairy")
-                    .quantity(2.0)
-                    .unit("liters")
-                    .price(3.5)
-                    .purchased(false)
-                    .priority(ItemPriority.HIGH)
-                    .addedBy(addedBy)
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            ShoppingItem item2 = ShoppingItem.builder()
-                    .id(otherItemId)
-                    .name("Bread")
-                    .category("Bakery")
-                    .quantity(1.0)
-                    .unit("loaf")
-                    .price(2.5)
-                    .purchased(true)
-                    .priority(ItemPriority.MEDIUM)
-                    .addedBy(addedBy)
-                    .createdAt(now.minusSeconds(300))
-                    .updatedAt(now.minusSeconds(300))
-                    .build();
-
-            ShoppingList existing = ShoppingList.builder()
-                    .id(shoppingListId)
-                    .name("Groceries")
-                    .status(ShoppingListStatus.ACTIVE)
-                    .userId(userId)
-                    .items(new ArrayList<>(List.of(item1, item2)))
-                    .sharedWithUserIds(sharedUserIds)
-                    .createdAt(now.minusSeconds(600))
-                    .updatedAt(now)
-                    .build();
-
-            DeleteShoppingItemCommand command = DeleteShoppingItemCommand.builder()
-                    .shoppingListId(shoppingListId)
-                    .itemId(itemId)
-                    .userId(userId)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
-            when(userClient.getUsersByIds(any())).thenReturn(List.of(
-                    User.builder().id(userId).firstName("John").lastName("Doe").build(),
-                    User.builder().id(addedBy).firstName("Jane").lastName("Smith").build()
-            ));
-
-            shoppingListService.deleteShoppingItem(command);
-
-            // verify item was deleted from item repository
-            verify(shoppingItemRepository, times(1)).deleteById(itemId);
-
-            // Event published to all shared users
-            verify(shoppingListEventPublisher, times(2)).publish(any(), any());
-            verify(shoppingListEventPublisher, atLeastOnce()).publish(argThat(targetId ->
-                            targetId.equals(sharedUserIds.getFirst()) || targetId.equals(sharedUserIds.get(1))
-            ), any());
         }
 
         @Test
@@ -1975,7 +1462,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.deleteShoppingItem(command));
 
             verify(shoppingListRepository, never()).save(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -2023,7 +1509,6 @@ class DefaultShoppingListServiceTest {
 
             verify(shoppingListRepository, never()).update(any());
             verify(shoppingItemRepository, never()).deleteById(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
 
         @Test
@@ -2072,12 +1557,6 @@ class DefaultShoppingListServiceTest {
 
             verify(shoppingItemRepository, times(1)).deleteById(itemId);
             verify(shoppingListRepository, times(1)).update(any());
-            verify(shoppingListEventPublisher, times(1)).publish(
-                    eq(sharedUser),
-                    argThat(payload ->
-                            payload instanceof ShoppingListEventPayload p
-                                    && p.action() == EventAction.ITEM_REMOVED)
-            );
         }
 
         @Test
@@ -2124,7 +1603,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.deleteShoppingItem(command));
 
             verify(shoppingListRepository, never()).save(any());
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
     }
 

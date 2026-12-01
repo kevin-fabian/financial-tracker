@@ -4,15 +4,12 @@ import com.fabiankevin.app.categories.domain.exceptions.CategoryNotFoundExceptio
 import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
-import com.fabiankevin.app.events.EventPublisher;
-import com.fabiankevin.app.events.dtos.ShoppingListEventPayload;
 import com.fabiankevin.app.exceptions.EmptyShoppingListException;
 import com.fabiankevin.app.exceptions.ShoppingItemNotFoundException;
 import com.fabiankevin.app.exceptions.ShoppingListNotFoundException;
 import com.fabiankevin.app.exceptions.UnpurchasedItemsException;
 import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.User;
-import com.fabiankevin.app.models.enums.EventAction;
 import com.fabiankevin.app.models.enums.ShoppingListStatus;
 import com.fabiankevin.app.models.shopping_list.ShoppingItem;
 import com.fabiankevin.app.models.shopping_list.ShoppingItemSummary;
@@ -29,7 +26,6 @@ import com.fabiankevin.app.services.shopping_list.commands.UpdateShoppingItemCom
 import com.fabiankevin.app.services.shopping_list.commands.UpdateShoppingListCommand;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -43,7 +39,6 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-@Slf4j
 @RequiredArgsConstructor
 @Service("defaultShoppingListService")
 public class DefaultShoppingListService implements ShoppingListService {
@@ -51,7 +46,6 @@ public class DefaultShoppingListService implements ShoppingListService {
     private final ShoppingItemRepository shoppingItemRepository;
     private final CategoryRepository categoryRepository;
     private final UserClient userClient;
-    private final EventPublisher shoppingListEventPublisher;
 
     @Transactional
     @Override
@@ -79,9 +73,7 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .build();
 
         ShoppingList saved = shoppingListRepository.save(shoppingList);
-        ShoppingListSummary summary = toSummary(saved);
-        publishEvent(saved, EventAction.SHOPPING_LIST_CREATED, command.userId().toString(), summary);
-        return summary;
+        return toSummary(saved);
     }
 
     @Transactional
@@ -110,9 +102,7 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .build();
 
         ShoppingList saved = shoppingListRepository.update(completed);
-        ShoppingListSummary summary = toSummary(saved);
-        publishEvent(saved, EventAction.SHOPPING_LIST_COMPLETED, command.userId().toString(), summary);
-        return summary;
+        return toSummary(saved);
     }
 
     @Transactional
@@ -141,9 +131,7 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .build();
 
         ShoppingList saved = shoppingListRepository.update(patched);
-        ShoppingListSummary summary = toSummary(saved);
-        publishEvent(saved, EventAction.SHOPPING_LIST_UPDATED, saved.userId().toString(), summary);
-        return summary;
+        return toSummary(saved);
     }
 
     @Transactional
@@ -179,7 +167,7 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .findFirst()
                 .orElse(null);
 
-        ShoppingItemSummary result = ShoppingItemSummary.builder()
+        return ShoppingItemSummary.builder()
                 .id(savedItem.id())
                 .name(savedItem.name())
                 .category(savedItem.category())
@@ -193,10 +181,6 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .createdAt(savedItem.createdAt())
                 .updatedAt(savedItem.updatedAt())
                 .build();
-
-        publishEvent(existing, EventAction.ITEM_ADDED, existing.userId().toString(),
-                toSummary(existing));
-        return result;
     }
 
     @Transactional
@@ -238,11 +222,7 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .findFirst()
                 .orElse(null);
 
-        ShoppingItemSummary result = toItemSummary(savedItem, user);
-
-        publishEvent(shoppingListWithUpdateItems, EventAction.ITEM_UPDATED, shoppingListWithUpdateItems.userId().toString(),
-                toSummary(shoppingListWithUpdateItems));
-        return result;
+        return toItemSummary(savedItem, user);
     }
 
     @Transactional
@@ -260,9 +240,6 @@ public class DefaultShoppingListService implements ShoppingListService {
 
         shoppingListRepository.update(existing);
         shoppingItemRepository.deleteById(itemId);
-
-        publishEvent(existing, EventAction.ITEM_REMOVED, existing.userId().toString(),
-                toSummary(existing));
     }
 
     @Transactional
@@ -274,8 +251,6 @@ public class DefaultShoppingListService implements ShoppingListService {
         requireAccess(existing, command.userId());
 
         shoppingListRepository.deleteById(command.shoppingListId());
-
-        publishEvent(existing, EventAction.SHOPPING_LIST_DELETED, existing.userId().toString(), toSummary(existing));
     }
 
     @Transactional
@@ -330,6 +305,7 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .completedAt(shoppingList.completedAt())
                 .createdAt(shoppingList.createdAt())
                 .updatedAt(shoppingList.updatedAt())
+                .sharedWithUserIds(shoppingList.sharedWithUserIds())
                 .build();
     }
 
@@ -357,15 +333,6 @@ public class DefaultShoppingListService implements ShoppingListService {
         Map<UUID, User> usersById = userClient.getUsersByIds(new ArrayList<>(userIds)).stream()
                 .collect(Collectors.toMap(User::id, Function.identity()));
         return toSummary(shoppingList, usersById, usersById.get(shoppingList.userId()));
-    }
-
-    private void publishEvent(ShoppingList shoppingList, EventAction action, String actorId, ShoppingListSummary summary) {
-        List<UUID> sharedWithUserIds = shoppingList.sharedWithUserIds();
-        if (sharedWithUserIds != null && !sharedWithUserIds.isEmpty()) {
-            sharedWithUserIds.forEach(targetId ->
-                    shoppingListEventPublisher.publish(targetId, new ShoppingListEventPayload(action, actorId, summary))
-            );
-        }
     }
 
     private void requireAccess(ShoppingList shoppingList, UUID userId) {
