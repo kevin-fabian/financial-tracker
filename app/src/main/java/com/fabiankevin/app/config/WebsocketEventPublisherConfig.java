@@ -41,4 +41,14 @@ public class WebsocketEventPublisherConfig {
     public DefaultHouseholdEventPublisher recurringTransactionEventPublisher() {
         return new DefaultHouseholdEventPublisher(template, "/topic/households/%s/recurring-transactions");
     }
+
+    @Bean
+    public DefaultHouseholdEventPublisher accountEventPublisher() {
+        return new DefaultHouseholdEventPublisher(template, "/topic/households/%s/accounts");
+    }
+
+    @Bean
+    public DefaultHouseholdEventPublisher categoryEventPublisher() {
+        return new DefaultHouseholdEventPublisher(template, "/topic/households/%s/categories");
+    }
 }
