@@ -256,7 +256,7 @@ class EventAwareShoppingListServiceTest {
                     .priority(ItemPriority.MEDIUM)
                     .build();
 
-            ShoppingListSummary summaryWithItem = ShoppingListSummary.builder()
+            ShoppingListSummary expected = ShoppingListSummary.builder()
                     .id(listId)
                     .name("Test List")
                     .description("Test description")
@@ -285,27 +285,12 @@ class EventAwareShoppingListServiceTest {
                     .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .sharedWithUserIds(List.of(sharedId))
                     .build();
-            ShoppingItemSummary expectedResult = ShoppingItemSummary.builder()
-                    .id(itemId)
-                    .name("Milk")
-                    .category("Dairy")
-                    .quantity(1)
-                    .unit("piece")
-                    .price(2.5)
-                    .purchased(false)
-                    .priority(ItemPriority.MEDIUM)
-                    .notes(null)
-                    .addedBy(makeUser(userId))
-                    .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
-                    .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
-                    .build();
 
-            when(delegate.addShoppingItem(command)).thenReturn(expectedResult);
-            when(delegate.getShoppingListsByUserId(userId)).thenReturn(List.of(summaryWithItem));
+            when(delegate.addShoppingItem(command)).thenReturn(expected);
 
-            ShoppingItemSummary result = service.addShoppingItem(command);
+            ShoppingListSummary result = service.addShoppingItem(command);
 
-            assertThat(result).isSameAs(expectedResult);
+            assertThat(result).isSameAs(expected);
             ArgumentCaptor<ShoppingListEventPayload> captor = ArgumentCaptor.forClass(ShoppingListEventPayload.class);
             verify(shoppingListEventPublisher, times(1)).publish(eq(sharedId), captor.capture());
             ShoppingListEventPayload payload = captor.getValue();
@@ -330,21 +315,7 @@ class EventAwareShoppingListServiceTest {
                     .priority(ItemPriority.MEDIUM)
                     .build();
 
-            ShoppingItemSummary expectedResult = ShoppingItemSummary.builder()
-                    .id(itemId)
-                    .name("Milk")
-                    .category("Dairy")
-                    .quantity(1)
-                    .unit("piece")
-                    .price(2.5)
-                    .purchased(false)
-                    .priority(ItemPriority.MEDIUM)
-                    .notes(null)
-                    .addedBy(makeUser(userId))
-                    .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
-                    .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
-                    .build();
-            ShoppingListSummary summaryWithItem = ShoppingListSummary.builder()
+            ShoppingListSummary expected = ShoppingListSummary.builder()
                     .id(listId)
                     .name("Test List")
                     .description("Test description")
@@ -374,12 +345,11 @@ class EventAwareShoppingListServiceTest {
                     .sharedWithUserIds(List.of())
                     .build();
 
-            when(delegate.addShoppingItem(command)).thenReturn(expectedResult);
-            when(delegate.getShoppingListsByUserId(userId)).thenReturn(List.of(summaryWithItem));
+            when(delegate.addShoppingItem(command)).thenReturn(expected);
 
-            ShoppingItemSummary result = service.addShoppingItem(command);
+            ShoppingListSummary result = service.addShoppingItem(command);
 
-            assertThat(result).isSameAs(expectedResult);
+            assertThat(result).isSameAs(expected);
             verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
     }
@@ -401,21 +371,7 @@ class EventAwareShoppingListServiceTest {
                     .userId(userId)
                     .build();
 
-            ShoppingItemSummary expectedResult = ShoppingItemSummary.builder()
-                    .id(itemId)
-                    .name("Organic Milk")
-                    .category("Dairy")
-                    .quantity(2)
-                    .unit("piece")
-                    .price(2.5)
-                    .purchased(false)
-                    .priority(ItemPriority.MEDIUM)
-                    .notes(null)
-                    .addedBy(makeUser(userId))
-                    .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
-                    .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
-                    .build();
-            ShoppingListSummary summaryWithItem = ShoppingListSummary.builder()
+            ShoppingListSummary expected = ShoppingListSummary.builder()
                     .id(listId)
                     .name("Test List")
                     .description("Test description")
@@ -445,12 +401,11 @@ class EventAwareShoppingListServiceTest {
                     .sharedWithUserIds(List.of(sharedId))
                     .build();
 
-            when(delegate.updateShoppingItem(command)).thenReturn(expectedResult);
-            when(delegate.getShoppingListsByUserId(userId)).thenReturn(List.of(summaryWithItem));
+            when(delegate.updateShoppingItem(command)).thenReturn(expected);
 
-            ShoppingItemSummary result = service.updateShoppingItem(command);
+            ShoppingListSummary result = service.updateShoppingItem(command);
 
-            assertThat(result).isSameAs(expectedResult);
+            assertThat(result).isSameAs(expected);
             ArgumentCaptor<ShoppingListEventPayload> captor = ArgumentCaptor.forClass(ShoppingListEventPayload.class);
             verify(shoppingListEventPublisher, times(1)).publish(eq(sharedId), captor.capture());
             ShoppingListEventPayload payload = captor.getValue();
@@ -470,21 +425,7 @@ class EventAwareShoppingListServiceTest {
                     .userId(userId)
                     .build();
 
-            ShoppingItemSummary expectedResult = ShoppingItemSummary.builder()
-                    .id(itemId)
-                    .name("Organic Milk")
-                    .category("Dairy")
-                    .quantity(1)
-                    .unit("piece")
-                    .price(2.5)
-                    .purchased(false)
-                    .priority(ItemPriority.MEDIUM)
-                    .notes(null)
-                    .addedBy(makeUser(userId))
-                    .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
-                    .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
-                    .build();
-            ShoppingListSummary summaryWithItem = ShoppingListSummary.builder()
+            ShoppingListSummary expected = ShoppingListSummary.builder()
                     .id(listId)
                     .name("Test List")
                     .description("Test description")
@@ -514,12 +455,11 @@ class EventAwareShoppingListServiceTest {
                     .sharedWithUserIds(List.of())
                     .build();
 
-            when(delegate.updateShoppingItem(command)).thenReturn(expectedResult);
-            when(delegate.getShoppingListsByUserId(userId)).thenReturn(List.of(summaryWithItem));
+            when(delegate.updateShoppingItem(command)).thenReturn(expected);
 
-            ShoppingItemSummary result = service.updateShoppingItem(command);
+            ShoppingListSummary result = service.updateShoppingItem(command);
 
-            assertThat(result).isSameAs(expectedResult);
+            assertThat(result).isSameAs(expected);
             verify(shoppingListEventPublisher, never()).publish(any(), any());
         }
     }

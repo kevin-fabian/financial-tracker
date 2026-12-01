@@ -3,7 +3,6 @@ package com.fabiankevin.app.services;
 import com.fabiankevin.app.events.EventPublisher;
 import com.fabiankevin.app.events.dtos.ShoppingListEventPayload;
 import com.fabiankevin.app.models.enums.EventAction;
-import com.fabiankevin.app.models.shopping_list.ShoppingItemSummary;
 import com.fabiankevin.app.models.shopping_list.ShoppingListSummary;
 import com.fabiankevin.app.services.shopping_list.commands.CompleteShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingItemCommand;
@@ -63,25 +62,17 @@ public class EventAwareShoppingListService implements ShoppingListService {
 
     @Override
     @Transactional
-    public ShoppingItemSummary addShoppingItem(CreateShoppingItemCommand command) {
-        ShoppingItemSummary result = delegate.addShoppingItem(command);
-        List<ShoppingListSummary> lists = delegate.getShoppingListsByUserId(command.addedBy());
-        lists.stream()
-                .filter(list -> list.items().stream().anyMatch(item -> item.id().equals(command.id())))
-                .findFirst()
-                .ifPresent(summary -> publishEvents(summary, EventAction.ITEM_ADDED, command.addedBy().toString()));
+    public ShoppingListSummary addShoppingItem(CreateShoppingItemCommand command) {
+        ShoppingListSummary result = delegate.addShoppingItem(command);
+        publishEvents(result, EventAction.ITEM_ADDED, command.addedBy().toString());
         return result;
     }
 
     @Override
     @Transactional
-    public ShoppingItemSummary updateShoppingItem(UpdateShoppingItemCommand command) {
-        ShoppingItemSummary result = delegate.updateShoppingItem(command);
-        List<ShoppingListSummary> lists = delegate.getShoppingListsByUserId(command.userId());
-        lists.stream()
-                .filter(list -> list.items().stream().anyMatch(item -> item.id().equals(command.itemId())))
-                .findFirst()
-                .ifPresent(summary -> publishEvents(summary, EventAction.ITEM_UPDATED, command.userId().toString()));
+    public ShoppingListSummary updateShoppingItem(UpdateShoppingItemCommand command) {
+        ShoppingListSummary result = delegate.updateShoppingItem(command);
+        publishEvents(result, EventAction.ITEM_UPDATED, command.userId().toString());
         return result;
     }
 

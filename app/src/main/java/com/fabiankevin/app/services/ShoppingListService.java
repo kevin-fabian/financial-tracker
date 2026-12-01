@@ -1,6 +1,5 @@
 package com.fabiankevin.app.services;
 
-import com.fabiankevin.app.models.shopping_list.ShoppingItemSummary;
 import com.fabiankevin.app.models.shopping_list.ShoppingListSummary;
 import com.fabiankevin.app.services.shopping_list.commands.CompleteShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingItemCommand;
@@ -22,9 +21,9 @@ public interface ShoppingListService {
 
     ShoppingListSummary updateShoppingList(UpdateShoppingListCommand command);
 
-    ShoppingItemSummary addShoppingItem(CreateShoppingItemCommand command);
+    ShoppingListSummary addShoppingItem(CreateShoppingItemCommand command);
 
-    ShoppingItemSummary updateShoppingItem(UpdateShoppingItemCommand command);
+    ShoppingListSummary updateShoppingItem(UpdateShoppingItemCommand command);
 
     void deleteShoppingItem(DeleteShoppingItemCommand command);
 

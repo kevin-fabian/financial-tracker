@@ -8,7 +8,6 @@ import com.fabiankevin.app.web.controllers.dtos.shopping_list.CreateShoppingItem
 import com.fabiankevin.app.web.controllers.dtos.shopping_list.CreateShoppingListRequest;
 import com.fabiankevin.app.web.controllers.dtos.shopping_list.PatchShoppingItemRequest;
 import com.fabiankevin.app.web.controllers.dtos.shopping_list.PatchShoppingListRequest;
-import com.fabiankevin.app.web.controllers.dtos.shopping_list.ShoppingItemResponse;
 import com.fabiankevin.app.web.controllers.dtos.shopping_list.ShoppingListSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -132,10 +131,10 @@ public class ShoppingListController {
 
     @Operation(
             summary = "Add an item to a shopping list",
-            description = "Adds a new item to the specified shopping list and returns the created item.",
+            description = "Adds a new item to the specified shopping list and returns the updated list summary.",
             responses = {
                     @ApiResponse(responseCode = "201", description = "Created - Item added successfully",
-                            content = @Content(schema = @Schema(implementation = ShoppingItemResponse.class))),
+                            content = @Content(schema = @Schema(implementation = ShoppingListSummaryResponse.class))),
                     @ApiResponse(responseCode = "400", description = "Bad Request - Invalid input",
                             content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
                     @ApiResponse(responseCode = "404", description = "Not Found - Shopping list not found",
@@ -146,13 +145,13 @@ public class ShoppingListController {
     )
     @PostMapping("/{id}/items")
     @ResponseStatus(HttpStatus.CREATED)
-    public ShoppingItemResponse addShoppingItem(
+    public ShoppingListSummaryResponse addShoppingItem(
             @PathVariable UUID id,
             @Valid @RequestBody CreateShoppingItemRequest request,
             JwtAuthenticationToken jwtAuthenticationToken
     ) {
         UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
-        return ShoppingItemResponse.from(shoppingListService.addShoppingItem(request.toCommand(id, userId)));
+        return ShoppingListSummaryResponse.from(shoppingListService.addShoppingItem(request.toCommand(id, userId)));
     }
 
     @Operation(
@@ -160,7 +159,7 @@ public class ShoppingListController {
             description = "Partially updates a shopping item in the specified shopping list. All fields are optional.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "OK - Item updated successfully",
-                            content = @Content(schema = @Schema(implementation = ShoppingItemResponse.class))),
+                            content = @Content(schema = @Schema(implementation = ShoppingListSummaryResponse.class))),
                     @ApiResponse(responseCode = "400", description = "Bad Request - Invalid input",
                             content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
                     @ApiResponse(responseCode = "404", description = "Not Found - Shopping list or item not found",
@@ -170,14 +169,14 @@ public class ShoppingListController {
             }
     )
     @PatchMapping("/{id}/items/{itemId}")
-    public ShoppingItemResponse updateShoppingItem(
+    public ShoppingListSummaryResponse updateShoppingItem(
             @PathVariable("id") UUID shoppingListId,
             @PathVariable UUID itemId,
             @Valid @RequestBody PatchShoppingItemRequest request,
             JwtAuthenticationToken jwtAuthenticationToken
     ) {
         UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
-        return ShoppingItemResponse.from(shoppingListService.updateShoppingItem(request.toCommand(shoppingListId, itemId, userId)));
+        return ShoppingListSummaryResponse.from(shoppingListService.updateShoppingItem(request.toCommand(shoppingListId, itemId, userId)));
     }
 
     @Operation(

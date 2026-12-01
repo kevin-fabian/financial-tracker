@@ -260,7 +260,6 @@ class SyncChangeAwareShoppingListServiceTest {
                     .priority(ItemPriority.HIGH)
                     .build();
 
-            ShoppingListSummary listSummary = buildSummary(listId, userId);
             ShoppingItemSummary itemSummary = ShoppingItemSummary.builder()
                     .id(itemId)
                     .name("Milk")
@@ -274,13 +273,27 @@ class SyncChangeAwareShoppingListServiceTest {
                     .createdAt(Instant.parse("2025-06-01T10:00:00Z"))
                     .updatedAt(Instant.parse("2025-06-01T10:00:00Z"))
                     .build();
+            ShoppingListSummary expected = ShoppingListSummary.builder()
+                    .id(listId)
+                    .name("Test List")
+                    .description("Test description")
+                    .status(ShoppingListStatus.ACTIVE)
+                    .items(List.of(itemSummary))
+                    .user(com.fabiankevin.app.models.User.builder().id(userId).firstName("John").lastName("Doe").build())
+                    .updatedByUserId(userId)
+                    .budget(100.0)
+                    .finalAmount(null)
+                    .completedAt(null)
+                    .createdAt(Instant.parse("2025-06-01T09:00:00Z"))
+                    .updatedAt(Instant.parse("2025-06-01T10:00:00Z"))
+                    .sharedWithUserIds(List.of())
+                    .build();
 
-            when(delegate.getShoppingListsByUserId(userId)).thenReturn(List.of(listSummary));
-            when(delegate.addShoppingItem(command)).thenReturn(itemSummary);
+            when(delegate.addShoppingItem(command)).thenReturn(expected);
 
-            ShoppingItemSummary result = service.addShoppingItem(command);
+            ShoppingListSummary result = service.addShoppingItem(command);
 
-            assertThat(result).isSameAs(itemSummary);
+            assertThat(result).isSameAs(expected);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
             CreateSyncChangeCommand change = captor.getValue();
@@ -309,7 +322,6 @@ class SyncChangeAwareShoppingListServiceTest {
                     .userId(userId)
                     .build();
 
-            ShoppingListSummary listSummary = buildSummary(listId, userId);
             ShoppingItemSummary itemSummary = ShoppingItemSummary.builder()
                     .id(itemId)
                     .name("Whole Milk")
@@ -323,13 +335,27 @@ class SyncChangeAwareShoppingListServiceTest {
                     .createdAt(Instant.parse("2025-06-01T10:00:00Z"))
                     .updatedAt(Instant.parse("2025-06-01T11:00:00Z"))
                     .build();
+            ShoppingListSummary expected = ShoppingListSummary.builder()
+                    .id(listId)
+                    .name("Test List")
+                    .description("Test description")
+                    .status(ShoppingListStatus.ACTIVE)
+                    .items(List.of(itemSummary))
+                    .user(com.fabiankevin.app.models.User.builder().id(userId).firstName("John").lastName("Doe").build())
+                    .updatedByUserId(userId)
+                    .budget(100.0)
+                    .finalAmount(null)
+                    .completedAt(null)
+                    .createdAt(Instant.parse("2025-06-01T09:00:00Z"))
+                    .updatedAt(Instant.parse("2025-06-01T11:00:00Z"))
+                    .sharedWithUserIds(List.of())
+                    .build();
 
-            when(delegate.getShoppingListsByUserId(userId)).thenReturn(List.of(listSummary));
-            when(delegate.updateShoppingItem(command)).thenReturn(itemSummary);
+            when(delegate.updateShoppingItem(command)).thenReturn(expected);
 
-            ShoppingItemSummary result = service.updateShoppingItem(command);
+            ShoppingListSummary result = service.updateShoppingItem(command);
 
-            assertThat(result).isSameAs(itemSummary);
+            assertThat(result).isSameAs(expected);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
             CreateSyncChangeCommand change = captor.getValue();

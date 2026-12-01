@@ -1087,21 +1087,22 @@ class ShoppingListControllerIntegrationTest {
                             .content(jsonMapper.writeValueAsString(request)))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.id").isNotEmpty())
-                    .andExpect(jsonPath("$.name").value("Milk"))
-                    .andExpect(jsonPath("$.category").value("Dairy"))
-                    .andExpect(jsonPath("$.quantity").value(2.0))
-                    .andExpect(jsonPath("$.unit").value("liters"))
-                    .andExpect(jsonPath("$.price").value(3.5))
-                    .andExpect(jsonPath("$.purchased").value(false))
-                    .andExpect(jsonPath("$.priority").value("HIGH"))
-                    .andExpect(jsonPath("$.notes").value("Whole milk"))
-                    .andExpect(jsonPath("$.addedBy").exists())
-                    .andExpect(jsonPath("$.addedBy.id").isNotEmpty())
-                    .andExpect(jsonPath("$.addedBy.firstName").value("John"))
-                    .andExpect(jsonPath("$.addedBy.lastName").value("Doe"))
-                    .andExpect(jsonPath("$.addedBy.initial").value("JD"))
-                    .andExpect(jsonPath("$.createdAt").exists())
-                    .andExpect(jsonPath("$.updatedAt").exists());
+                    .andExpect(jsonPath("$.items[0].id").isNotEmpty())
+                    .andExpect(jsonPath("$.items[0].name").value("Milk"))
+                    .andExpect(jsonPath("$.items[0].category").value("Dairy"))
+                    .andExpect(jsonPath("$.items[0].quantity").value(2.0))
+                    .andExpect(jsonPath("$.items[0].unit").value("liters"))
+                    .andExpect(jsonPath("$.items[0].price").value(3.5))
+                    .andExpect(jsonPath("$.items[0].purchased").value(false))
+                    .andExpect(jsonPath("$.items[0].priority").value("HIGH"))
+                    .andExpect(jsonPath("$.items[0].notes").value("Whole milk"))
+                    .andExpect(jsonPath("$.items[0].addedBy").exists())
+                    .andExpect(jsonPath("$.items[0].addedBy.id").isNotEmpty())
+                    .andExpect(jsonPath("$.items[0].addedBy.firstName").value("John"))
+                    .andExpect(jsonPath("$.items[0].addedBy.lastName").value("Doe"))
+                    .andExpect(jsonPath("$.items[0].addedBy.initial").value("JD"))
+                    .andExpect(jsonPath("$.items[0].createdAt").exists())
+                    .andExpect(jsonPath("$.items[0].updatedAt").exists());
         }
 
         @Test
@@ -1155,21 +1156,11 @@ class ShoppingListControllerIntegrationTest {
                             .content(jsonMapper.writeValueAsString(request)))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.id").isNotEmpty())
-                    .andExpect(jsonPath("$.name").value("Milk"))
-                    .andExpect(jsonPath("$.category").value("Dairy"))
-                    .andExpect(jsonPath("$.quantity").value(2.0))
-                    .andExpect(jsonPath("$.unit").value("liters"))
-                    .andExpect(jsonPath("$.price").value(3.5))
-                    .andExpect(jsonPath("$.purchased").value(false))
-                    .andExpect(jsonPath("$.priority").value("HIGH"))
-                    .andExpect(jsonPath("$.notes").value("Whole milk"))
-                    .andExpect(jsonPath("$.addedBy").exists())
-                    .andExpect(jsonPath("$.addedBy.id").isNotEmpty())
-                    .andExpect(jsonPath("$.addedBy.firstName").value("John"))
-                    .andExpect(jsonPath("$.addedBy.lastName").value("Doe"))
-                    .andExpect(jsonPath("$.addedBy.initial").value("JD"))
-                    .andExpect(jsonPath("$.createdAt").exists())
-                    .andExpect(jsonPath("$.updatedAt").exists());
+                    .andExpect(jsonPath("$.items").isArray())
+                    .andExpect(jsonPath("$.items.length()").value(2))
+                    .andExpect(jsonPath("$.items[*].name").value(containsInAnyOrder("Bread", "Milk")))
+                    .andExpect(jsonPath("$.items[*].category").value(containsInAnyOrder("Bakery", "Dairy")))
+                    .andExpect(jsonPath("$.items[*].priority").value(containsInAnyOrder("MEDIUM", "HIGH")));
         }
 
         @Test
@@ -1187,8 +1178,11 @@ class ShoppingListControllerIntegrationTest {
                     .build();
             UUID shoppingListId = shoppingListRepository.save(shoppingList).id();
 
-            when(userClient.getUsersByIds(List.of(sharedUserId)))
-                    .thenReturn(List.of(User.builder().id(sharedUserId).firstName("Jane").lastName("Doe").build()));
+            when(userClient.getUsersByIds(anyList()))
+                    .thenReturn(List.of(
+                            User.builder().id(sharedUserId).firstName("Jane").lastName("Doe").build(),
+                            User.builder().id(listOwnerId).firstName("John").lastName("Doe").build()
+                    ));
 
             CreateShoppingItemRequest request = CreateShoppingItemRequest.builder()
                     .name("Milk")
@@ -1210,8 +1204,8 @@ class ShoppingListControllerIntegrationTest {
                             .contentType("application/json")
                             .content(jsonMapper.writeValueAsString(request)))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.name").value("Milk"))
-                    .andExpect(jsonPath("$.category").value("Dairy"));
+                    .andExpect(jsonPath("$.items[0].name").value("Milk"))
+                    .andExpect(jsonPath("$.items[0].category").value("Dairy"));
         }
 
         @Test
@@ -1409,22 +1403,23 @@ class ShoppingListControllerIntegrationTest {
                             .contentType("application/json")
                             .content(jsonMapper.writeValueAsString(request)))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.id").value(explicitItemId.toString()))
-                    .andExpect(jsonPath("$.name").value("Milk"))
-                    .andExpect(jsonPath("$.category").value("Dairy"))
-                    .andExpect(jsonPath("$.quantity").value(2.0))
-                    .andExpect(jsonPath("$.unit").value("liters"))
-                    .andExpect(jsonPath("$.price").value(3.5))
-                    .andExpect(jsonPath("$.purchased").value(false))
-                    .andExpect(jsonPath("$.priority").value("HIGH"))
-                    .andExpect(jsonPath("$.notes").value("Whole milk"))
-                    .andExpect(jsonPath("$.addedBy").exists())
-                    .andExpect(jsonPath("$.addedBy.id").isNotEmpty())
-                    .andExpect(jsonPath("$.addedBy.firstName").value("John"))
-                    .andExpect(jsonPath("$.addedBy.lastName").value("Doe"))
-                    .andExpect(jsonPath("$.addedBy.initial").value("JD"))
-                    .andExpect(jsonPath("$.createdAt").exists())
-                    .andExpect(jsonPath("$.updatedAt").exists());
+                    .andExpect(jsonPath("$.id").isNotEmpty())
+                    .andExpect(jsonPath("$.items[0].id").value(explicitItemId.toString()))
+                    .andExpect(jsonPath("$.items[0].name").value("Milk"))
+                    .andExpect(jsonPath("$.items[0].category").value("Dairy"))
+                    .andExpect(jsonPath("$.items[0].quantity").value(2.0))
+                    .andExpect(jsonPath("$.items[0].unit").value("liters"))
+                    .andExpect(jsonPath("$.items[0].price").value(3.5))
+                    .andExpect(jsonPath("$.items[0].purchased").value(false))
+                    .andExpect(jsonPath("$.items[0].priority").value("HIGH"))
+                    .andExpect(jsonPath("$.items[0].notes").value("Whole milk"))
+                    .andExpect(jsonPath("$.items[0].addedBy").exists())
+                    .andExpect(jsonPath("$.items[0].addedBy.id").isNotEmpty())
+                    .andExpect(jsonPath("$.items[0].addedBy.firstName").value("John"))
+                    .andExpect(jsonPath("$.items[0].addedBy.lastName").value("Doe"))
+                    .andExpect(jsonPath("$.items[0].addedBy.initial").value("JD"))
+                    .andExpect(jsonPath("$.items[0].createdAt").exists())
+                    .andExpect(jsonPath("$.items[0].updatedAt").exists());
         }
     }
 
@@ -1481,22 +1476,22 @@ class ShoppingListControllerIntegrationTest {
                             .contentType("application/json")
                             .content(jsonMapper.writeValueAsString(request)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.id").value(itemId.toString()))
-                    .andExpect(jsonPath("$.name").value("Milk"))
-                    .andExpect(jsonPath("$.category").value("Dairy"))
-                    .andExpect(jsonPath("$.quantity").value(2.0))
-                    .andExpect(jsonPath("$.unit").value("liters"))
-                    .andExpect(jsonPath("$.price").value(4.0))
-                    .andExpect(jsonPath("$.priority").value("MEDIUM"))
-                    .andExpect(jsonPath("$.notes").value("Whole milk"))
-                    .andExpect(jsonPath("$.addedBy").exists())
-                    .andExpect(jsonPath("$.addedBy.id").value(addedBy.toString()))
-                    .andExpect(jsonPath("$.addedBy.firstName").value("Jane"))
-                    .andExpect(jsonPath("$.addedBy.lastName").value("Doe"))
-                    .andExpect(jsonPath("$.addedBy.initial").value("JD"))
-                    .andExpect(jsonPath("$.purchased").value(false))
-                    .andExpect(jsonPath("$.createdAt").exists())
-                    .andExpect(jsonPath("$.updatedAt").exists());
+                    .andExpect(jsonPath("$.items[0].id").value(itemId.toString()))
+                    .andExpect(jsonPath("$.items[0].name").value("Milk"))
+                    .andExpect(jsonPath("$.items[0].category").value("Dairy"))
+                    .andExpect(jsonPath("$.items[0].quantity").value(2.0))
+                    .andExpect(jsonPath("$.items[0].unit").value("liters"))
+                    .andExpect(jsonPath("$.items[0].price").value(4.0))
+                    .andExpect(jsonPath("$.items[0].priority").value("MEDIUM"))
+                    .andExpect(jsonPath("$.items[0].notes").value("Whole milk"))
+                    .andExpect(jsonPath("$.items[0].addedBy").exists())
+                    .andExpect(jsonPath("$.items[0].addedBy.id").value(addedBy.toString()))
+                    .andExpect(jsonPath("$.items[0].addedBy.firstName").value("Jane"))
+                    .andExpect(jsonPath("$.items[0].addedBy.lastName").value("Doe"))
+                    .andExpect(jsonPath("$.items[0].addedBy.initial").value("JD"))
+                    .andExpect(jsonPath("$.items[0].purchased").value(false))
+                    .andExpect(jsonPath("$.items[0].createdAt").exists())
+                    .andExpect(jsonPath("$.items[0].updatedAt").exists());
         }
 
         @Test
@@ -1548,7 +1543,7 @@ class ShoppingListControllerIntegrationTest {
                             .contentType("application/json")
                             .content(jsonMapper.writeValueAsString(request)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.price").value(4.0));
+                    .andExpect(jsonPath("$.items[0].price").value(4.0));
         }
 
         @Test
@@ -1691,9 +1686,9 @@ class ShoppingListControllerIntegrationTest {
                             .contentType("application/json")
                             .content(jsonMapper.writeValueAsString(request)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.id").value(itemId.toString()))
-                    .andExpect(jsonPath("$.purchased").value(true))
-                    .andExpect(jsonPath("$.name").value("Milk"));
+                    .andExpect(jsonPath("$.items[0].id").value(itemId.toString()))
+                    .andExpect(jsonPath("$.items[0].purchased").value(true))
+                    .andExpect(jsonPath("$.items[0].name").value("Milk"));
         }
 
         @Test

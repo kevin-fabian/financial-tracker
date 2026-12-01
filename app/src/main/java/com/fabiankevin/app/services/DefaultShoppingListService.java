@@ -136,7 +136,7 @@ public class DefaultShoppingListService implements ShoppingListService {
 
     @Transactional
     @Override
-    public ShoppingItemSummary addShoppingItem(CreateShoppingItemCommand command) {
+    public ShoppingListSummary addShoppingItem(CreateShoppingItemCommand command) {
         ShoppingList existing = shoppingListRepository.findById(command.shoppingListId())
                 .orElseThrow(ShoppingListNotFoundException::new);
 
@@ -160,32 +160,14 @@ public class DefaultShoppingListService implements ShoppingListService {
 
         existing.addItem(item);
 
-        ShoppingItem savedItem = shoppingItemRepository.save(item, existing);
-
-        User user = userClient.getUsersByIds(List.of(savedItem.addedBy()))
-                .stream()
-                .findFirst()
-                .orElse(null);
-
-        return ShoppingItemSummary.builder()
-                .id(savedItem.id())
-                .name(savedItem.name())
-                .category(savedItem.category())
-                .quantity(savedItem.quantity())
-                .unit(savedItem.unit())
-                .price(savedItem.price())
-                .purchased(savedItem.purchased())
-                .priority(savedItem.priority())
-                .notes(savedItem.notes())
-                .addedBy(user)
-                .createdAt(savedItem.createdAt())
-                .updatedAt(savedItem.updatedAt())
-                .build();
+        shoppingItemRepository.save(item, existing);
+        ShoppingList updatedList = shoppingListRepository.update(existing);
+        return toSummary(updatedList);
     }
 
     @Transactional
     @Override
-    public ShoppingItemSummary updateShoppingItem(UpdateShoppingItemCommand command) {
+    public ShoppingListSummary updateShoppingItem(UpdateShoppingItemCommand command) {
         ShoppingList existing = shoppingListRepository.findById(command.shoppingListId())
                 .orElseThrow(ShoppingListNotFoundException::new);
 
@@ -212,17 +194,9 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .map(item -> item.id().equals(command.itemId()) ? patched : item)
                 .toList();
 
-        ShoppingList shoppingListWithUpdateItems = existing.toBuilder()
-                .items(updatedItems)
-                .build();
-        ShoppingItem savedItem = shoppingItemRepository.update(patched, shoppingListWithUpdateItems);
-
-        User user = userClient.getUsersByIds(List.of(savedItem.addedBy()))
-                .stream()
-                .findFirst()
-                .orElse(null);
-
-        return toItemSummary(savedItem, user);
+        shoppingItemRepository.update(patched, existing);
+        ShoppingList updatedList = shoppingListRepository.update(existing.toBuilder().items(updatedItems).build());
+        return toSummary(updatedList);
     }
 
     @Transactional

@@ -61,16 +61,24 @@ public class SyncChangeAwareShoppingListService implements ShoppingListService {
     }
 
     @Override
-    public ShoppingItemSummary addShoppingItem(CreateShoppingItemCommand command) {
-        ShoppingItemSummary result = delegate.addShoppingItem(command);
-        registerItemCreateChange(result, command.addedBy());
+    public ShoppingListSummary addShoppingItem(CreateShoppingItemCommand command) {
+        ShoppingListSummary result = delegate.addShoppingItem(command);
+        ShoppingItemSummary addedItem = result.items().stream()
+                .filter(item -> item.name().equals(command.name()))
+                .findFirst()
+                .orElse(null);
+        if (addedItem != null) {
+            registerItemCreateChange(addedItem, command.addedBy());
+        }
         return result;
     }
 
     @Override
-    public ShoppingItemSummary updateShoppingItem(UpdateShoppingItemCommand command) {
-        ShoppingItemSummary result = delegate.updateShoppingItem(command);
-        registerItemUpdateChange(result, command.userId());
+    public ShoppingListSummary updateShoppingItem(UpdateShoppingItemCommand command) {
+        ShoppingListSummary result = delegate.updateShoppingItem(command);
+        result.items().stream()
+                .filter(item -> item.id().equals(command.itemId()))
+                .findFirst().ifPresent(updatedItem -> registerItemUpdateChange(updatedItem, command.userId()));
         return result;
     }
 

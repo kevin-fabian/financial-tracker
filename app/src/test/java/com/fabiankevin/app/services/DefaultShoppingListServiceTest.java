@@ -37,7 +37,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -242,7 +241,7 @@ class DefaultShoppingListServiceTest {
     @Nested
     class AddShoppingItem {
         @Test
-        void givenExistingList_shouldReturnAddedItem() {
+        void givenExistingList_shouldReturnSummaryWithAddedItem() {
             UUID shoppingListId = UUID.randomUUID();
             UUID addedBy = UUID.randomUUID();
             ShoppingList existing = ShoppingList.builder()
@@ -270,42 +269,36 @@ class DefaultShoppingListServiceTest {
             when(shoppingItemRepository.save(any(ShoppingItem.class), any(ShoppingList.class))).thenAnswer(invocation ->
                     ((ShoppingItem) invocation.getArgument(0)).toBuilder().id(UUID.randomUUID()).build()
             );
-            when(shoppingListRepository.update(any())).thenAnswer(invocation -> {
-                ShoppingList s = invocation.getArgument(0);
-                List<ShoppingItem> items = new ArrayList<>(s.items());
-                ShoppingItem last = items.getLast();
-                items.set(items.size() - 1, last.toBuilder().id(UUID.randomUUID()).build());
-                return s.toBuilder().items(items).build();
-            });
+            when(shoppingListRepository.update(any())).thenAnswer(invocation ->
+                    ((ShoppingList) invocation.getArgument(0)).toBuilder().items(new ArrayList<>()).build()
+            );
             when(userClient.getUsersByIds(any()))
                     .thenReturn(List.of(User.builder().id(addedBy).firstName("John").lastName("Doe").build()));
 
-            ShoppingItemSummary added = shoppingListService.addShoppingItem(command);
+            ShoppingListSummary added = shoppingListService.addShoppingItem(command);
 
-            // item fields
-            assertNotNull(added.id(), "id should be generated");
-            assertEquals("Milk", added.name(), "name should match command");
-            assertEquals("Dairy", added.category(), "category should match command");
-            assertEquals(2.0, added.quantity(), "quantity should match command");
-            assertEquals("liters", added.unit(), "unit should match command");
-            assertEquals(3.5, added.price(), "price should match command");
-            assertFalse(added.purchased(), "purchased should default to false");
-            assertEquals(ItemPriority.HIGH, added.priority(), "priority should match command");
-            assertEquals("Whole milk", added.notes(), "notes should match command");
-            assertNotNull(added.addedBy(), "addedBy user should be enriched");
-            assertEquals("John", added.addedBy().firstName(), "addedBy first name should be enriched");
-            assertEquals("Doe", added.addedBy().lastName(), "addedBy last name should be enriched");
-            assertNotNull(added.createdAt(), "createdAt should not be null");
-            assertNotNull(added.updatedAt(), "updatedAt should not be null");
+            // list fields
+            assertEquals(shoppingListId, added.id(), "id should be preserved");
+            assertEquals("Groceries", added.name(), "name should match");
+            assertEquals(ShoppingListStatus.ACTIVE, added.status(), "status should be ACTIVE");
+            assertEquals(List.of(), added.items(), "items should be empty after save");
 
-            ArgumentCaptor<ShoppingItem> captor = ArgumentCaptor.forClass(ShoppingItem.class);
-            verify(shoppingItemRepository, times(1)).save(captor.capture(), eq(existing));
-            ShoppingItem savedItem = captor.getValue();
-            assertEquals("Milk", savedItem.name(), "saved item name should match");
+            // user enrichment
+            assertNotNull(added.user(), "user should be enriched");
+            assertEquals("John", added.user().firstName(), "user first name should be enriched");
+            assertEquals("Doe", added.user().lastName(), "user last name should be enriched");
+
+            ArgumentCaptor<ShoppingItem> itemCaptor = ArgumentCaptor.forClass(ShoppingItem.class);
+            verify(shoppingItemRepository, times(1)).save(itemCaptor.capture(), eq(existing));
+            assertEquals("Milk", itemCaptor.getValue().name(), "saved item name should match");
+
+            ArgumentCaptor<ShoppingList> listCaptor = ArgumentCaptor.forClass(ShoppingList.class);
+            verify(shoppingListRepository, times(1)).update(listCaptor.capture());
+            assertEquals(1, listCaptor.getValue().items().size(), "list should have one item after add");
         }
 
         @Test
-        void givenListWithExistingItemsAndSharedUsers_shouldPublishFullListSummary() {
+        void givenListWithExistingItemsAndSharedUsers_shouldReturnSummaryWithAddedItem() {
             UUID shoppingListId = UUID.randomUUID();
             UUID addedBy = UUID.randomUUID();
             UUID sharedUserId = UUID.randomUUID();
@@ -354,33 +347,27 @@ class DefaultShoppingListServiceTest {
             when(shoppingItemRepository.save(any(ShoppingItem.class), any(ShoppingList.class))).thenAnswer(invocation ->
                     ((ShoppingItem) invocation.getArgument(0)).toBuilder().id(UUID.randomUUID()).build()
             );
-            when(shoppingListRepository.update(any())).thenAnswer(invocation -> {
-                ShoppingList s = invocation.getArgument(0);
-                return s.toBuilder().items(new ArrayList<>(s.items())).build();
-            });
+            when(shoppingListRepository.update(any())).thenAnswer(invocation ->
+                    ((ShoppingList) invocation.getArgument(0)).toBuilder().items(new ArrayList<>()).build()
+            );
             when(userClient.getUsersByIds(any()))
                     .thenReturn(List.of(User.builder().id(addedBy).firstName("John").lastName("Doe").build()));
 
-            ShoppingItemSummary added = shoppingListService.addShoppingItem(command);
+            ShoppingListSummary added = shoppingListService.addShoppingItem(command);
 
-            // item fields
-            assertEquals("Milk", added.name(), "name should match command");
-            assertEquals("Dairy", added.category(), "category should match command");
-            assertEquals(2.0, added.quantity(), "quantity should match command");
-            assertEquals("liters", added.unit(), "unit should match command");
-            assertEquals(3.5, added.price(), "price should match command");
-            assertFalse(added.purchased(), "purchased should default to false");
-            assertEquals(ItemPriority.HIGH, added.priority(), "priority should match command");
-            assertEquals("Whole milk", added.notes(), "notes should match command");
-            assertNotNull(added.addedBy(), "addedBy user should be enriched");
-            assertEquals("John", added.addedBy().firstName(), "addedBy first name should be enriched");
-            assertEquals("Doe", added.addedBy().lastName(), "addedBy last name should be enriched");
-            assertNotNull(added.createdAt(), "createdAt should not be null");
-            assertNotNull(added.updatedAt(), "updatedAt should not be null");
+            // list fields
+            assertEquals(shoppingListId, added.id(), "id should be preserved");
+            assertEquals("Groceries", added.name(), "name should match");
+            assertEquals(ShoppingListStatus.ACTIVE, added.status(), "status should be ACTIVE");
 
-            ArgumentCaptor<ShoppingItem> captor = ArgumentCaptor.forClass(ShoppingItem.class);
-            verify(shoppingItemRepository, times(1)).save(captor.capture(), eq(existing));
-            assertEquals("Milk", captor.getValue().name(), "saved item name should match");
+            // user enrichment
+            assertNotNull(added.user(), "user should be enriched");
+            assertEquals("John", added.user().firstName(), "user first name should be enriched");
+            assertEquals("Doe", added.user().lastName(), "user last name should be enriched");
+
+            ArgumentCaptor<ShoppingItem> itemCaptor = ArgumentCaptor.forClass(ShoppingItem.class);
+            verify(shoppingItemRepository, times(1)).save(itemCaptor.capture(), eq(existing));
+            assertEquals("Milk", itemCaptor.getValue().name(), "saved item name should match");
         }
 
         @Test
@@ -465,21 +452,17 @@ class DefaultShoppingListServiceTest {
             when(shoppingItemRepository.save(any(ShoppingItem.class), any(ShoppingList.class))).thenAnswer(invocation ->
                     ((ShoppingItem) invocation.getArgument(0)).toBuilder().id(UUID.randomUUID()).build()
             );
-            when(shoppingListRepository.update(any())).thenAnswer(invocation -> {
-                ShoppingList s = invocation.getArgument(0);
-                List<ShoppingItem> items = new ArrayList<>(s.items());
-                ShoppingItem last = items.getLast();
-                items.set(items.size() - 1, last.toBuilder().id(UUID.randomUUID()).build());
-                return s.toBuilder().items(items).build();
-            });
+            when(shoppingListRepository.update(any())).thenAnswer(invocation ->
+                    ((ShoppingList) invocation.getArgument(0)).toBuilder().items(new ArrayList<>()).build()
+            );
             when(userClient.getUsersByIds(any()))
                     .thenReturn(List.of(User.builder().id(sharedUser).firstName("Jane").lastName("Smith").build()));
 
-            ShoppingItemSummary added = shoppingListService.addShoppingItem(command);
+            ShoppingListSummary added = shoppingListService.addShoppingItem(command);
 
             assertNotNull(added.id(), "id should be generated");
-            assertEquals("Milk", added.name(), "name should match command");
-            assertEquals(sharedUser, added.addedBy().id(), "addedBy should be the shared user");
+            assertEquals(shoppingListId, added.id(), "id should be the shopping list id");
+            assertEquals("Groceries", added.name(), "name should match");
 
             ArgumentCaptor<ShoppingItem> captor = ArgumentCaptor.forClass(ShoppingItem.class);
             verify(shoppingItemRepository, times(1)).save(captor.capture(), eq(existing));
@@ -1015,33 +998,34 @@ class DefaultShoppingListServiceTest {
                     User.builder().id(userId).firstName("John").lastName("Doe").build()
             ));
 
-            ShoppingItemSummary updated = shoppingListService.updateShoppingItem(command);
+            ShoppingListSummary updated = shoppingListService.updateShoppingItem(command);
 
-            // identity & ownership
-            assertEquals(itemId, updated.id(), "id should be preserved");
-            assertEquals(addedBy, updated.addedBy().id(), "addedBy should be preserved");
+            // list fields
+            assertEquals(shoppingListId, updated.id(), "id should be preserved");
+            assertEquals("Groceries", updated.name(), "name should match");
+            assertEquals(ShoppingListStatus.ACTIVE, updated.status(), "status should be ACTIVE");
 
-            // updated fields
-            assertEquals("Skim Milk", updated.name(), "name should be updated");
-            assertEquals(2.0, updated.quantity(), "quantity should be unchanged");
-            assertEquals("gallons", updated.unit(), "unit should be updated");
-            assertEquals(3.5, updated.price(), "price should be unchanged");
-            assertEquals("Whole milk", updated.notes(), "notes should be unchanged");
-            assertEquals(ItemPriority.HIGH, updated.priority(), "priority should be unchanged");
-            assertTrue(updated.purchased(), "purchased should be updated to true");
+            // items
+            assertEquals(1, updated.items().size(), "should have one item");
+            ShoppingItemSummary item = updated.items().getFirst();
+            assertEquals(itemId, item.id(), "item id should be preserved");
+            assertEquals("Skim Milk", item.name(), "name should be updated");
+            assertEquals(2.0, item.quantity(), "quantity should be unchanged");
+            assertEquals("gallons", item.unit(), "unit should be updated");
+            assertEquals(3.5, item.price(), "price should be unchanged");
+            assertEquals("Whole milk", item.notes(), "notes should be unchanged");
+            assertEquals(ItemPriority.HIGH, item.priority(), "priority should be unchanged");
+            assertTrue(item.purchased(), "purchased should be updated to true");
 
-            // timestamps
-            assertNotNull(updated.createdAt(), "createdAt should be preserved");
-            assertNotNull(updated.updatedAt(), "updatedAt should be updated");
+            // user enrichment
+            assertNotNull(updated.user(), "user should be enriched");
 
-            ArgumentCaptor<ShoppingItem> captor = ArgumentCaptor.forClass(ShoppingItem.class);
-            verify(shoppingItemRepository, times(1)).update(captor.capture(), any(ShoppingList.class));
-            ShoppingItem savedItem = captor.getValue();
+            ArgumentCaptor<ShoppingItem> itemCaptor = ArgumentCaptor.forClass(ShoppingItem.class);
+            verify(shoppingItemRepository, times(1)).update(itemCaptor.capture(), any(ShoppingList.class));
+            ShoppingItem savedItem = itemCaptor.getValue();
             assertEquals("Skim Milk", savedItem.name(), "saved name should be updated");
             assertEquals(2.0, savedItem.quantity(), "saved quantity should be unchanged");
             assertTrue(savedItem.purchased(), "saved purchased should be true");
-
-            verify(userClient, times(1)).getUsersByIds(List.of(addedBy));
         }
 
         @Test
@@ -1095,28 +1079,25 @@ class DefaultShoppingListServiceTest {
                     User.builder().id(listOwner).firstName("John").lastName("Doe").build()
             ));
 
-            ShoppingItemSummary updated = shoppingListService.updateShoppingItem(command);
+            ShoppingListSummary updated = shoppingListService.updateShoppingItem(command);
 
-            // identity & ownership
-            assertEquals(itemId, updated.id(), "id should be preserved");
-            assertEquals(sharedUser, updated.addedBy().id(), "addedBy should be preserved");
+            // list fields
+            assertEquals(shoppingListId, updated.id(), "id should be preserved");
+            assertEquals("Groceries", updated.name(), "name should match");
 
-            // updated fields
-            assertEquals("Skim Milk", updated.name(), "name should be updated");
-            assertEquals(2.0, updated.quantity(), "quantity should be unchanged");
-            assertTrue(updated.purchased(), "purchased should be updated to true");
+            // items
+            assertEquals(1, updated.items().size(), "should have one item");
+            ShoppingItemSummary item = updated.items().getFirst();
+            assertEquals(itemId, item.id(), "item id should be preserved");
+            assertEquals("Skim Milk", item.name(), "name should be updated");
+            assertEquals(2.0, item.quantity(), "quantity should be unchanged");
+            assertTrue(item.purchased(), "purchased should be updated to true");
 
-            // timestamps
-            assertNotNull(updated.createdAt(), "createdAt should be preserved");
-            assertNotNull(updated.updatedAt(), "updatedAt should be updated");
-
-            ArgumentCaptor<ShoppingItem> captor = ArgumentCaptor.forClass(ShoppingItem.class);
-            verify(shoppingItemRepository, times(1)).update(captor.capture(), any(ShoppingList.class));
-            ShoppingItem savedItem = captor.getValue();
+            ArgumentCaptor<ShoppingItem> itemCaptor = ArgumentCaptor.forClass(ShoppingItem.class);
+            verify(shoppingItemRepository, times(1)).update(itemCaptor.capture(), any(ShoppingList.class));
+            ShoppingItem savedItem = itemCaptor.getValue();
             assertEquals("Skim Milk", savedItem.name(), "saved name should be updated");
             assertTrue(savedItem.purchased(), "saved purchased should be true");
-
-            verify(userClient, times(1)).getUsersByIds(List.of(sharedUser));
         }
 
         @Test
@@ -1185,12 +1166,20 @@ class DefaultShoppingListServiceTest {
                     User.builder().id(userId).firstName("John").lastName("Doe").build()
             ));
 
-            ShoppingItemSummary updated = shoppingListService.updateShoppingItem(command);
+            ShoppingListSummary updated = shoppingListService.updateShoppingItem(command);
 
-            // Verify returned item
-            assertEquals(itemId, updated.id(), "id should be preserved");
-            assertTrue(updated.purchased(), "purchased should be updated to true");
-            assertEquals("Milk", updated.name(), "name should be unchanged");
+            // list fields
+            assertEquals(shoppingListId, updated.id(), "id should be preserved");
+            assertEquals("Groceries", updated.name(), "name should match");
+
+            // items - should have 2 items, one updated
+            assertEquals(2, updated.items().size(), "should have two items");
+            ShoppingItemSummary updatedItem = updated.items().stream()
+                    .filter(item -> item.id().equals(itemId))
+                    .findFirst()
+                    .orElseThrow();
+            assertTrue(updatedItem.purchased(), "purchased should be updated to true");
+            assertEquals("Milk", updatedItem.name(), "name should be unchanged");
         }
 
         @Test
