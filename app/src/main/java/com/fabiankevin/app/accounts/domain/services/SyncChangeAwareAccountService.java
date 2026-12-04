@@ -81,7 +81,7 @@ public class SyncChangeAwareAccountService implements AccountService {
                 .entityType(EntityType.ACCOUNTS)
                 .entityId(id)
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(existing))
+                .payload(jsonMapper.writeValueAsString(existing.account()))
                 .build());
     }
 
