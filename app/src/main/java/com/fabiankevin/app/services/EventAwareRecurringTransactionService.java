@@ -73,7 +73,7 @@ public class EventAwareRecurringTransactionService implements RecurringTransacti
 
     private RecurringTransactionSummary findRecurringTransaction(UUID id, UUID userId) {
         return delegate.getRecurringTransactionsByUserId(userId).stream()
-                .filter(rt -> rt.id().equals(id))
+                .filter(rt -> rt.recurringTransaction().id().equals(id))
                 .findFirst()
                 .orElse(null);
     }

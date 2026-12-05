@@ -1,7 +1,6 @@
 package com.fabiankevin.app.persistence;
 
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransaction;
-import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionSummary;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -16,9 +15,9 @@ public interface RecurringTransactionRepository {
 
     List<RecurringTransaction> saveAll(List<RecurringTransaction> recurringTransactions);
 
-    List<RecurringTransactionSummary> findSummariesByUserId(UUID userId, LocalDate now);
+    List<RecurringTransaction> findByUserId(UUID userId, LocalDate now);
 
-    List<RecurringTransactionSummary> findSummariesByUserIds(List<UUID> userIds, LocalDate now);
+    List<RecurringTransaction> findByUserIds(List<UUID> userIds, LocalDate now);
 
     Stream<RecurringTransaction> streamDueRecurringTransactions(LocalDate now);
 

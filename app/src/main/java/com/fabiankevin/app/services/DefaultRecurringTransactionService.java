@@ -87,26 +87,12 @@ public class DefaultRecurringTransactionService implements RecurringTransactionS
         RecurringTransaction saved = recurringTransactionRepository.save(recurringTransaction);
 
         User user = userClient.getUsersByIds(List.of(command.userId())).stream().findFirst().orElse(null);
-        int remainingDays = getRemainingDays(saved.nextOccurrenceDate(), today);
-
-        TransactionStatus transactionStatus = deriveTransactionStatus(saved.nextOccurrenceDate(), today);
 
         return RecurringTransactionSummary.builder()
-                .id(saved.id())
-                .description(saved.description())
-                .amount(saved.amount())
-                .variableAmount(saved.variableAmount())
-                .category(saved.category())
-                .account(saved.account())
-                .dayOfMonth(saved.dayOfMonth())
-                .nextOccurrenceDate(saved.nextOccurrenceDate())
-                .endDate(saved.endDate())
-                .remainingDays(remainingDays)
-                .transactionStatus(transactionStatus)
-                .status(saved.status())
+                .recurringTransaction(saved)
                 .updatedBy(user)
-                .createdAt(saved.createdAt())
-                .updatedAt(saved.updatedAt())
+                .remainingDays(computeRemainingDays(saved.nextOccurrenceDate(), today))
+                .transactionStatus(computeTransactionStatus(saved, today))
                 .build();
     }
 
@@ -114,32 +100,38 @@ public class DefaultRecurringTransactionService implements RecurringTransactionS
     public List<RecurringTransactionSummary> getRecurringTransactionsByUserId(UUID userId) {
         LocalDate today = LocalDate.now();
         List<UUID> userIds = householdService.getHouseholdMembersUserIds(userId);
-        List<RecurringTransactionSummary> summaries = recurringTransactionRepository.findSummariesByUserIds(userIds, today);
-        return enrichWithUserData(summaries, today);
+        List<RecurringTransaction> transactions = recurringTransactionRepository.findByUserIds(userIds, today);
+        return enrichWithUserData(transactions, today);
     }
 
-    private List<RecurringTransactionSummary> enrichWithUserData(List<RecurringTransactionSummary> summaries, LocalDate today) {
-        List<UUID> userIds = summaries.stream()
-                .map(summary -> summary.account().user().id())
+    private List<RecurringTransactionSummary> enrichWithUserData(List<RecurringTransaction> transactions, LocalDate today) {
+        List<UUID> userIds = transactions.stream()
+                .map(rt -> rt.account().user().id())
                 .distinct()
                 .toList();
 
         if (userIds.isEmpty()) {
-            return summaries;
+            return transactions.stream()
+                    .map(rt -> RecurringTransactionSummary.builder()
+                            .recurringTransaction(rt)
+                            .remainingDays(computeRemainingDays(rt.nextOccurrenceDate(), today))
+                            .transactionStatus(computeTransactionStatus(rt, today))
+                            .build())
+                    .toList();
         }
 
         var usersById = userClient.getUsersByIds(userIds).stream()
                 .collect(Collectors.toMap(User::id, u -> u));
 
-        return summaries.stream()
-                .map(summary -> {
-                    UUID accountUserId = summary.account().user().id();
+        return transactions.stream()
+                .map(rt -> {
+                    UUID accountUserId = rt.account().user().id();
                     User user = usersById.get(accountUserId);
-                    int remainingDays = getRemainingDays(summary.nextOccurrenceDate(), today);
-
-                    return summary.toBuilder()
-                            .remainingDays(remainingDays)
+                    return RecurringTransactionSummary.builder()
+                            .recurringTransaction(rt)
                             .updatedBy(user)
+                            .remainingDays(computeRemainingDays(rt.nextOccurrenceDate(), today))
+                            .transactionStatus(computeTransactionStatus(rt, today))
                             .build();
                 })
                 .toList();
@@ -221,25 +213,12 @@ public class DefaultRecurringTransactionService implements RecurringTransactionS
         RecurringTransaction saved = recurringTransactionRepository.update(updated);
 
         User user = userClient.getUsersByIds(List.of(command.userId())).stream().findFirst().orElse(null);
-        int remainingDays = getRemainingDays(saved.nextOccurrenceDate(), today);
-        TransactionStatus transactionStatus = deriveTransactionStatus(saved.nextOccurrenceDate(), today);
 
         return RecurringTransactionSummary.builder()
-                .id(saved.id())
-                .description(saved.description())
-                .amount(saved.amount())
-                .variableAmount(saved.variableAmount())
-                .category(saved.category())
-                .account(saved.account())
-                .dayOfMonth(saved.dayOfMonth())
-                .nextOccurrenceDate(saved.nextOccurrenceDate())
-                .endDate(saved.endDate())
-                .remainingDays(remainingDays)
-                .transactionStatus(transactionStatus)
-                .status(saved.status())
+                .recurringTransaction(saved)
                 .updatedBy(user)
-                .createdAt(saved.createdAt())
-                .updatedAt(saved.updatedAt())
+                .remainingDays(computeRemainingDays(saved.nextOccurrenceDate(), today))
+                .transactionStatus(computeTransactionStatus(saved, today))
                 .build();
     }
 
@@ -251,13 +230,6 @@ public class DefaultRecurringTransactionService implements RecurringTransactionS
             return today.withDayOfMonth(dayOfMonth);
         }
         return today.plusMonths(1).withDayOfMonth(dayOfMonth);
-    }
-
-    private TransactionStatus deriveTransactionStatus(LocalDate nextOccurrenceDate, LocalDate today) {
-        if (nextOccurrenceDate.isAfter(today)) {
-            return TransactionStatus.UPCOMING;
-        }
-        return TransactionStatus.OVERDUE;
     }
 
     @Async
@@ -319,9 +291,15 @@ public class DefaultRecurringTransactionService implements RecurringTransactionS
         return nextMonth.withDayOfMonth(Math.min(dayOfMonth, nextMonth.lengthOfMonth()));
     }
 
-    private static int getRemainingDays(LocalDate nextOccurrenceDate, LocalDate today) {
-        return nextOccurrenceDate != null
-                ? (int) ChronoUnit.DAYS.between(today, nextOccurrenceDate)
-                : 0;
+    private int computeRemainingDays(LocalDate nextOccurrenceDate, LocalDate today) {
+        return (int) ChronoUnit.DAYS.between(today, nextOccurrenceDate);
     }
+
+    private TransactionStatus computeTransactionStatus(RecurringTransaction recurring, LocalDate today) {
+        if (recurring.nextOccurrenceDate() != null && !recurring.nextOccurrenceDate().isAfter(today)) {
+            return TransactionStatus.PAID;
+        }
+        return TransactionStatus.UPCOMING;
+    }
+
 }

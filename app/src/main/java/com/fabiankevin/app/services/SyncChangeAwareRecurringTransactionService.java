@@ -34,13 +34,13 @@ public class SyncChangeAwareRecurringTransactionService implements RecurringTran
     @Transactional
     public RecurringTransactionSummary create(final CreateRecurringTransactionCommand command) {
         final RecurringTransactionSummary result = delegate.create(command);
-        final UUID userId = result.account().user().id();
+        final UUID userId = result.recurringTransaction().account().user().id();
         syncChangeService.create(CreateSyncChangeCommand.builder()
                 .userId(userId)
                 .entityType(EntityType.RECURRING_TRANSACTIONS)
-                .entityId(result.id())
+                .entityId(result.recurringTransaction().id())
                 .operation(SyncChangeOperationType.CREATE)
-                .payload(jsonMapper.writeValueAsString(result.toModel()))
+                .payload(jsonMapper.writeValueAsString(result.recurringTransaction()))
                 .build());
         return result;
     }
@@ -49,13 +49,13 @@ public class SyncChangeAwareRecurringTransactionService implements RecurringTran
     @Transactional
     public RecurringTransactionSummary updateRecurringTransaction(final UpdateRecurringTransactionCommand command) {
         final RecurringTransactionSummary result = delegate.updateRecurringTransaction(command);
-        final UUID userId = result.account().user().id();
+        final UUID userId = result.recurringTransaction().account().user().id();
         syncChangeService.create(CreateSyncChangeCommand.builder()
                 .userId(userId)
                 .entityType(EntityType.RECURRING_TRANSACTIONS)
-                .entityId(result.id())
+                .entityId(result.recurringTransaction().id())
                 .operation(SyncChangeOperationType.UPDATE)
-                .payload(jsonMapper.writeValueAsString(result.toModel()))
+                .payload(jsonMapper.writeValueAsString(result.recurringTransaction()))
                 .build());
         return result;
     }
@@ -70,7 +70,7 @@ public class SyncChangeAwareRecurringTransactionService implements RecurringTran
     public void deleteRecurringTransactionById(final UUID id, final UUID userId) {
         final List<RecurringTransactionSummary> all = delegate.getRecurringTransactionsByUserId(userId);
         final Optional<RecurringTransactionSummary> existing = all.stream()
-                .filter(rt -> rt.id().equals(id))
+                .filter(rt -> rt.recurringTransaction().id().equals(id))
                 .findFirst();
         delegate.deleteRecurringTransactionById(id, userId);
         existing.ifPresent(rt -> syncChangeService.create(CreateSyncChangeCommand.builder()
@@ -78,7 +78,7 @@ public class SyncChangeAwareRecurringTransactionService implements RecurringTran
                 .entityType(EntityType.RECURRING_TRANSACTIONS)
                 .entityId(id)
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(rt.toModel()))
+                .payload(jsonMapper.writeValueAsString(rt.recurringTransaction()))
                 .build()));
     }
 

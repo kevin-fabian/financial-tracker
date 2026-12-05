@@ -1,21 +1,15 @@
 package com.fabiankevin.app.persistence;
 
-import com.fabiankevin.app.accounts.domain.models.Account;
 import com.fabiankevin.app.accounts.domain.models.AccountType;
 import com.fabiankevin.app.accounts.persistence.JpaAccountRepository;
 import com.fabiankevin.app.accounts.persistence.entities.AccountEntity;
-import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.persistence.JpaCategoryRepository;
 import com.fabiankevin.app.categories.persistence.entities.CategoryEntity;
 import com.fabiankevin.app.models.enums.TransactionType;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransaction;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionStatus;
-import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionSummary;
-import com.fabiankevin.app.models.recurring_transactions.TransactionStatus;
 import com.fabiankevin.app.persistence.entities.RecurringTransactionEntity;
-import com.fabiankevin.app.persistence.entities.TransactionEntity;
 import com.fabiankevin.app.persistence.jpa_repositories.JpaRecurringTransactionRepository;
-import com.fabiankevin.app.persistence.jpa_repositories.JpaTransactionRepository;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -38,7 +32,6 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -57,9 +50,6 @@ class DefaultRecurringTransactionRepositoryTest {
 
     @Autowired
     private JpaCategoryRepository jpaCategoryRepository;
-
-    @Autowired
-    private JpaTransactionRepository jpaTransactionRepository;
 
     @Autowired
     private RecurringTransactionRepository recurringTransactionRepository;
@@ -188,86 +178,30 @@ class DefaultRecurringTransactionRepositoryTest {
     }
 
     @Nested
-    class FindSummaries {
+    class FindByUserId {
 
         @Test
-        void givenUserIdWithPaidRecurringTransaction_thenReturnsSummaryWithPaidStatus() {
-            RecurringTransaction saved = recurringTransactionRepository.save(recurringTransaction);
-            UUID userId = saved.updatedById();
-            Instant now = Instant.now();
-
-            Account account = saved.account();
-            Category category = saved.category();
-
-            jpaTransactionRepository.saveAndFlush(TransactionEntity.builder()
-                    .id(UUID.randomUUID())
-                    .account(AccountEntity.builder().id(account.id()).name(account.name()).userId(account.user().id())
-                            .currency(account.currency().getCurrencyCode()).type(account.type().name())
-                            .active(account.active()).createdAt(now).updatedAt(now).build())
-                    .category(CategoryEntity.builder().id(category.id()).name(category.name())
-                            .transactionType(category.type()).userId(category.userId()).icon(category.icon())
-                            .active(category.active()).createdAt(now).updatedAt(now).build())
-                    .amount(15.99)
-                    .description("Monthly subscription")
-                    .transactionDate(LocalDate.of(2026, 1, 15))
-                    .recurringTransactionId(saved.id())
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build());
-
-            LocalDate referenceNow = LocalDate.of(2026, 9, 1);
-
-            List<RecurringTransactionSummary> summaries = recurringTransactionRepository.findSummariesByUserId(userId, referenceNow);
-
-            Assertions.assertThat(summaries).hasSize(1);
-            RecurringTransactionSummary summary = summaries.getFirst();
-            assertEquals(0, summary.remainingDays(), "remainingDays initial value should be zero");
-            assertEquals(saved.id(), summary.id(), "summary id should match saved recurring transaction id");
-            assertEquals("Monthly subscription", summary.description(), "description should match");
-            assertEquals(15.99, summary.amount(), "amount should match");
-            assertEquals(15, summary.dayOfMonth(), "dayOfMonth should match");
-            assertEquals(TransactionStatus.PAID, summary.transactionStatus(), "status should be PAID when transaction exists and nextOccurrenceDate is in the past");
-            assertEquals(RecurringTransactionStatus.ACTIVE, summary.status(), "recurring transaction status should match");
-            assertEquals(saved.nextOccurrenceDate(), summary.nextOccurrenceDate(), "nextOccurrenceDate should match");
-            assertEquals(saved.endDate(), summary.endDate(), "endDate should match");
-            assertNotNull(summary.category(), "category should not be null");
-            assertEquals(category.id(), summary.category().id(), "category id should match");
-            assertNotNull(summary.account(), "account should not be null");
-            assertEquals(account.id(), summary.account().id(), "account id should match");
-
-            verify(jpaRecurringTransactionRepository, times(1)).findAllSummariesByUserId(userId, referenceNow);
-        }
-
-        @Test
-        void givenOverdueRecurringTransactionWithNoLinkedTransaction_thenReturnsSummaryWithOverdueStatus() {
+        void givenUserIdWithRecurringTransaction_thenReturnsRecurringTransaction() {
             RecurringTransaction saved = recurringTransactionRepository.save(recurringTransaction);
             UUID userId = saved.updatedById();
 
-            LocalDate referenceNow = LocalDate.of(2026, 9, 1);
+            List<RecurringTransaction> results = recurringTransactionRepository.findByUserId(userId, LocalDate.of(2026, 9, 1));
 
-            List<RecurringTransactionSummary> summaries = recurringTransactionRepository.findSummariesByUserId(userId, referenceNow);
+            Assertions.assertThat(results).hasSize(1);
+            RecurringTransaction result = results.getFirst();
+            assertEquals(saved.id(), result.id(), "id should match saved recurring transaction id");
+            assertEquals("Monthly subscription", result.description(), "description should match");
+            assertEquals(15.99, result.amount(), "amount should match");
+            assertEquals(15, result.dayOfMonth(), "dayOfMonth should match");
+            assertEquals(RecurringTransactionStatus.ACTIVE, result.status(), "recurring transaction status should match");
+            assertEquals(saved.nextOccurrenceDate(), result.nextOccurrenceDate(), "nextOccurrenceDate should match");
+            assertEquals(saved.endDate(), result.endDate(), "endDate should match");
+            assertNotNull(result.category(), "category should not be null");
+            assertEquals(saved.category().id(), result.category().id(), "category id should match");
+            assertNotNull(result.account(), "account should not be null");
+            assertEquals(saved.account().id(), result.account().id(), "account id should match");
 
-            Assertions.assertThat(summaries).hasSize(1);
-            assertEquals(TransactionStatus.OVERDUE, summaries.getFirst().transactionStatus(),
-                    "status should be OVERDUE when no linked transaction exists and nextOccurrenceDate is in the past");
-
-            verify(jpaRecurringTransactionRepository, times(1)).findAllSummariesByUserId(userId, referenceNow);
-        }
-
-        @Test
-        void givenUpcomingRecurringTransaction_thenReturnsSummaryWithUpcomingStatus() {
-            RecurringTransaction saved = recurringTransactionRepository.save(recurringTransaction);
-            UUID userId = saved.updatedById();
-
-            LocalDate referenceNow = LocalDate.of(2026, 8, 1);
-
-            List<RecurringTransactionSummary> summaries = recurringTransactionRepository.findSummariesByUserId(userId, referenceNow);
-
-            Assertions.assertThat(summaries).hasSize(1);
-            assertEquals(TransactionStatus.UPCOMING, summaries.getFirst().transactionStatus(),
-                    "status should be UPCOMING when nextOccurrenceDate is in the future");
-
-            verify(jpaRecurringTransactionRepository, times(1)).findAllSummariesByUserId(userId, referenceNow);
+            verify(jpaRecurringTransactionRepository, times(1)).findAllByAccountUserId(userId);
         }
 
         @Test
@@ -275,22 +209,22 @@ class DefaultRecurringTransactionRepositoryTest {
             recurringTransactionRepository.save(recurringTransaction);
             UUID otherUserId = UUID.randomUUID();
 
-            List<RecurringTransactionSummary> summaries = recurringTransactionRepository.findSummariesByUserId(otherUserId, LocalDate.now());
+            List<RecurringTransaction> results = recurringTransactionRepository.findByUserId(otherUserId, LocalDate.now());
 
-            Assertions.assertThat(summaries).isEmpty();
+            Assertions.assertThat(results).isEmpty();
 
-            verify(jpaRecurringTransactionRepository, times(1)).findAllSummariesByUserId(eq(otherUserId), any());
+            verify(jpaRecurringTransactionRepository, times(1)).findAllByAccountUserId(eq(otherUserId));
         }
 
         @Test
         void givenUserIdWithNoRecurringTransactions_thenReturnsEmptyList() {
             UUID userId = UUID.randomUUID();
 
-            List<RecurringTransactionSummary> summaries = recurringTransactionRepository.findSummariesByUserId(userId, LocalDate.now());
+            List<RecurringTransaction> results = recurringTransactionRepository.findByUserId(userId, LocalDate.now());
 
-            Assertions.assertThat(summaries).isEmpty();
+            Assertions.assertThat(results).isEmpty();
 
-            verify(jpaRecurringTransactionRepository, times(1)).findAllSummariesByUserId(eq(userId), any());
+            verify(jpaRecurringTransactionRepository, times(1)).findAllByAccountUserId(eq(userId));
         }
     }
 

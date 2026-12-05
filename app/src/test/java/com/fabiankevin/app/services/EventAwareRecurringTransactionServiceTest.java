@@ -9,9 +9,9 @@ import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.enums.EventAction;
 import com.fabiankevin.app.models.enums.TransactionType;
 import com.fabiankevin.app.models.household.Household;
+import com.fabiankevin.app.models.recurring_transactions.RecurringTransaction;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionStatus;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionSummary;
-import com.fabiankevin.app.models.recurring_transactions.TransactionStatus;
 import com.fabiankevin.app.persistence.HouseholdRepository;
 import com.fabiankevin.app.services.recurring_transactions.commands.CreateRecurringTransactionCommand;
 import com.fabiankevin.app.services.recurring_transactions.commands.UpdateRecurringTransactionCommand;
@@ -78,8 +78,10 @@ class EventAwareRecurringTransactionServiceTest {
                 .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
                 .build();
 
-        return RecurringTransactionSummary.builder()
+        RecurringTransaction rt = RecurringTransaction.builder()
                 .id(recurringId)
+                .updatedById(userId)
+                .addedById(userId)
                 .description("Netflix")
                 .amount(15.99)
                 .variableAmount(false)
@@ -88,12 +90,14 @@ class EventAwareRecurringTransactionServiceTest {
                 .dayOfMonth(1)
                 .nextOccurrenceDate(LocalDate.of(2025, 2, 1))
                 .endDate(null)
-                .remainingDays(31)
-                .transactionStatus(TransactionStatus.UPCOMING)
                 .status(RecurringTransactionStatus.ACTIVE)
-                .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
                 .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
                 .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
+                .build();
+
+        return RecurringTransactionSummary.builder()
+                .recurringTransaction(rt)
+                .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
                 .build();
     }
 

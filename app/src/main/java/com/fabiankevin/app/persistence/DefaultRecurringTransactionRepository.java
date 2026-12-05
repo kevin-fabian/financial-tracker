@@ -1,11 +1,7 @@
 package com.fabiankevin.app.persistence;
 
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransaction;
-import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionStatus;
-import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionSummary;
-import com.fabiankevin.app.models.recurring_transactions.TransactionStatus;
 import com.fabiankevin.app.persistence.entities.RecurringTransactionEntity;
-import com.fabiankevin.app.persistence.entities.projections.RecurringTransactionSummaryProjection;
 import com.fabiankevin.app.persistence.jpa_repositories.JpaRecurringTransactionRepository;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
@@ -58,17 +54,17 @@ public class DefaultRecurringTransactionRepository implements RecurringTransacti
     }
 
     @Override
-    public List<RecurringTransactionSummary> findSummariesByUserId(UUID userId, LocalDate now) {
-        return jpaRecurringTransactionRepository.findAllSummariesByUserId(userId, now).stream()
-                .map(this::toSummary)
+    public List<RecurringTransaction> findByUserId(UUID userId, LocalDate now) {
+        return jpaRecurringTransactionRepository.findAllByAccountUserId(userId).stream()
+                .map(RecurringTransactionEntity::toModel)
                 .toList();
     }
 
     @Override
-    public List<RecurringTransactionSummary> findSummariesByUserIds(List<UUID> userIds, LocalDate now) {
+    public List<RecurringTransaction> findByUserIds(List<UUID> userIds, LocalDate now) {
         return userIds.stream()
-                .flatMap(userId -> jpaRecurringTransactionRepository.findAllSummariesByUserId(userId, now).stream())
-                .map(this::toSummary)
+                .flatMap(userId -> jpaRecurringTransactionRepository.findAllByAccountUserId(userId).stream())
+                .map(RecurringTransactionEntity::toModel)
                 .toList();
     }
 
@@ -98,22 +94,5 @@ public class DefaultRecurringTransactionRepository implements RecurringTransacti
     @Override
     public void deleteAllByUserId(UUID userId) {
         jpaRecurringTransactionRepository.deleteAllByAccountUserId(userId);
-    }
-
-    private RecurringTransactionSummary toSummary(RecurringTransactionSummaryProjection p) {
-        return RecurringTransactionSummary.builder()
-                .id(p.id())
-                .description(p.description())
-                .amount(p.amount())
-                .category(p.category().toModel())
-                .account(p.account().toModel())
-                .dayOfMonth(p.dayOfMonth())
-                .nextOccurrenceDate(p.nextOccurrenceDate())
-                .endDate(p.endDate())
-                .transactionStatus(TransactionStatus.valueOf(p.transactionStatus()))
-                .status(RecurringTransactionStatus.valueOf(p.status()))
-                .createdAt(p.createdAt())
-                .updatedAt(p.updatedAt())
-                .build();
     }
 }

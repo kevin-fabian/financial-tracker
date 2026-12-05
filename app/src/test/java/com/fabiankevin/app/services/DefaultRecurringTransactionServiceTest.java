@@ -140,31 +140,32 @@ class DefaultRecurringTransactionServiceTest {
             LocalDate expectedEndDate = today.plusMonths(command.durationMonths());
 
             assertNotNull(summary, "summary should not be null");
-            assertNotNull(summary.id(), "id should be generated");
-            assertEquals("Monthly subscription", summary.description(), "description should match command");
-            assertEquals(15.99, summary.amount(), "amount should match command");
-            assertFalse(summary.variableAmount(), "variableAmount should be false");
-            assertEquals(15, summary.dayOfMonth(), "dayOfMonth should match command");
+            assertNotNull(summary.recurringTransaction(), "recurringTransaction should not be null");
+            assertNotNull(summary.recurringTransaction().id(), "id should be generated");
+            assertEquals("Monthly subscription", summary.recurringTransaction().description(), "description should match command");
+            assertEquals(15.99, summary.recurringTransaction().amount(), "amount should match command");
+            assertFalse(summary.recurringTransaction().variableAmount(), "variableAmount should be false");
+            assertEquals(15, summary.recurringTransaction().dayOfMonth(), "dayOfMonth should match command");
             LocalDate expectedNextOccurrenceDate = today.getDayOfMonth() < command.dayOfMonth()
                     ? today.withDayOfMonth(command.dayOfMonth())
                     : today.plusMonths(1).withDayOfMonth(command.dayOfMonth());
 
-            assertEquals(TransactionStatus.UPCOMING, summary.transactionStatus(), "status should be UPCOMING when nextOccurrenceDate is in the future");
-            assertEquals(RecurringTransactionStatus.ACTIVE, summary.status(), "recurring status should be ACTIVE");
-            assertNotNull(summary.category(), "category should not be null");
-            assertEquals(category.id(), summary.category().id(), "category should match");
-            assertNotNull(summary.account(), "account should not be null");
-            assertEquals(account.id(), summary.account().id(), "account should match");
-            assertNotNull(summary.createdAt(), "createdAt should not be null");
-            assertNotNull(summary.updatedAt(), "updatedAt should not be null");
-            assertEquals(expectedEndDate, summary.endDate(), "endDate should be now plus durationMonths");
-            assertEquals(expectedNextOccurrenceDate, summary.nextOccurrenceDate(), "nextOccurrenceDate should be derived from dayOfMonth");
+            assertEquals(RecurringTransactionStatus.ACTIVE, summary.recurringTransaction().status(), "recurring status should be ACTIVE");
+            assertNotNull(summary.recurringTransaction().category(), "category should not be null");
+            assertEquals(category.id(), summary.recurringTransaction().category().id(), "category should match");
+            assertNotNull(summary.recurringTransaction().account(), "account should not be null");
+            assertEquals(account.id(), summary.recurringTransaction().account().id(), "account should match");
+            assertNotNull(summary.recurringTransaction().createdAt(), "createdAt should not be null");
+            assertNotNull(summary.recurringTransaction().updatedAt(), "updatedAt should not be null");
+            assertEquals(expectedEndDate, summary.recurringTransaction().endDate(), "endDate should be now plus durationMonths");
+            assertEquals(expectedNextOccurrenceDate, summary.recurringTransaction().nextOccurrenceDate(), "nextOccurrenceDate should be derived from dayOfMonth");
+            int expectedRemainingDays = (int) ChronoUnit.DAYS.between(today, expectedNextOccurrenceDate);
+            assertEquals(expectedRemainingDays, summary.remainingDays(), "remainingDays should be days until next occurrence");
+            assertEquals(TransactionStatus.UPCOMING, summary.transactionStatus(), "transactionStatus should be UPCOMING for future occurrence");
             assertNotNull(summary.updatedBy(), "user should not be null");
             assertEquals("John", summary.updatedBy().firstName(), "user firstName should match");
             assertEquals("Doe", summary.updatedBy().lastName(), "user lastName should match");
             assertEquals("JD", summary.updatedBy().initial(), "user initial should match");
-            int expectedRemainingDays = (int) ChronoUnit.DAYS.between(today, summary.nextOccurrenceDate());
-            assertEquals(expectedRemainingDays, summary.remainingDays(), "remainingDays should be computed from nextOccurrenceDate");
 
             ArgumentCaptor<RecurringTransaction> captor = ArgumentCaptor.forClass(RecurringTransaction.class);
             verify(recurringTransactionRepository).save(captor.capture());
@@ -220,19 +221,19 @@ class DefaultRecurringTransactionServiceTest {
             RecurringTransactionSummary summary = service.create(noEndDateCommand);
 
             assertNotNull(summary, "summary should not be null");
-            assertNotNull(summary.id(), "id should be generated");
-            assertEquals("Monthly subscription", summary.description(), "description should match command");
-            assertEquals(15.99, summary.amount(), "amount should match command");
-            assertEquals(RecurringTransactionStatus.ACTIVE, summary.status(), "recurring status should be ACTIVE");
-            assertNotNull(summary.category(), "category should not be null");
-            assertEquals(category.id(), summary.category().id(), "category should match");
-            assertNotNull(summary.account(), "account should not be null");
-            assertEquals(account.id(), summary.account().id(), "account should match");
-            assertNotNull(summary.createdAt(), "createdAt should not be null");
-            assertNotNull(summary.updatedAt(), "updatedAt should not be null");
-            assertNotNull(summary.nextOccurrenceDate(), "nextOccurrenceDate should not be null");
-            assertEquals(TransactionStatus.UPCOMING, summary.transactionStatus(), "transactionStatus should be UPCOMING");
-            assertNull(summary.endDate(), "endDate should be null when noEndDate is true");
+            assertNotNull(summary.recurringTransaction(), "recurringTransaction should not be null");
+            assertNotNull(summary.recurringTransaction().id(), "id should be generated");
+            assertEquals("Monthly subscription", summary.recurringTransaction().description(), "description should match command");
+            assertEquals(15.99, summary.recurringTransaction().amount(), "amount should match command");
+            assertEquals(RecurringTransactionStatus.ACTIVE, summary.recurringTransaction().status(), "recurring status should be ACTIVE");
+            assertNotNull(summary.recurringTransaction().category(), "category should not be null");
+            assertEquals(category.id(), summary.recurringTransaction().category().id(), "category should match");
+            assertNotNull(summary.recurringTransaction().account(), "account should not be null");
+            assertEquals(account.id(), summary.recurringTransaction().account().id(), "account should match");
+            assertNotNull(summary.recurringTransaction().createdAt(), "createdAt should not be null");
+            assertNotNull(summary.recurringTransaction().updatedAt(), "updatedAt should not be null");
+            assertNotNull(summary.recurringTransaction().nextOccurrenceDate(), "nextOccurrenceDate should not be null");
+            assertNull(summary.recurringTransaction().endDate(), "endDate should be null when noEndDate is true");
 
             verify(accountRepository).findById(account.id());
             verify(categoryRepository).findById(category.id());
@@ -259,11 +260,11 @@ class DefaultRecurringTransactionServiceTest {
             RecurringTransactionSummary summary = service.create(variableAmountCommand);
 
             assertNotNull(summary, "summary should not be null");
-            assertTrue(summary.variableAmount(), "variableAmount should be true");
-            assertEquals(0.0, summary.amount(), "amount should be zero when variableAmount is true");
-            assertEquals(RecurringTransactionStatus.ACTIVE, summary.status(), "recurring status should be ACTIVE");
-            assertNotNull(summary.category(), "category should not be null");
-            assertNotNull(summary.account(), "account should not be null");
+            assertTrue(summary.recurringTransaction().variableAmount(), "variableAmount should be true");
+            assertEquals(0.0, summary.recurringTransaction().amount(), "amount should be zero when variableAmount is true");
+            assertEquals(RecurringTransactionStatus.ACTIVE, summary.recurringTransaction().status(), "recurring status should be ACTIVE");
+            assertNotNull(summary.recurringTransaction().category(), "category should not be null");
+            assertNotNull(summary.recurringTransaction().account(), "account should not be null");
 
             ArgumentCaptor<RecurringTransaction> captor = ArgumentCaptor.forClass(RecurringTransaction.class);
             verify(recurringTransactionRepository).save(captor.capture());
@@ -305,7 +306,7 @@ class DefaultRecurringTransactionServiceTest {
 
             RecurringTransactionSummary summary = service.create(commandWithId);
 
-            assertEquals(explicitId, summary.id(), "id should be the explicit id from command");
+            assertEquals(explicitId, summary.recurringTransaction().id(), "id should be the explicit id from command");
             verify(accountRepository).findById(account.id());
             verify(categoryRepository).findById(category.id());
             ArgumentCaptor<RecurringTransaction> captor = ArgumentCaptor.forClass(RecurringTransaction.class);
@@ -357,9 +358,9 @@ class DefaultRecurringTransactionServiceTest {
 
             RecurringTransactionSummary summary = service.updateRecurringTransaction(updateCommand);
 
-            assertEquals(recurringId, summary.id(), "id should be preserved");
-            assertEquals("Updated subscription", summary.description(), "description should be updated");
-            assertEquals(25.99, summary.amount(), "amount should be updated");
+            assertEquals(recurringId, summary.recurringTransaction().id(), "id should be preserved");
+            assertEquals("Updated subscription", summary.recurringTransaction().description(), "description should be updated");
+            assertEquals(25.99, summary.recurringTransaction().amount(), "amount should be updated");
 
             ArgumentCaptor<RecurringTransaction> captor = ArgumentCaptor.forClass(RecurringTransaction.class);
             verify(recurringTransactionRepository, times(1)).update(captor.capture());
@@ -427,7 +428,7 @@ class DefaultRecurringTransactionServiceTest {
 
             assertEquals(2, saved.size(), "should create 2 transactions");
 
-            Transaction first = saved.get(0);
+            Transaction first = saved.getFirst();
             assertEquals(recurringId1, first.recurringTransactionId(), "first transaction should reference recurring txn 1");
             assertEquals("Netflix", first.description(), "first description should match recurring");
             assertEquals(15.99, first.amount(), "first amount should match recurring");
@@ -502,8 +503,10 @@ class DefaultRecurringTransactionServiceTest {
             UUID userId = UUID.randomUUID();
             LocalDate nextOccurrenceDate = LocalDate.now().plusDays(10);
 
-            RecurringTransactionSummary summary = RecurringTransactionSummary.builder()
+            RecurringTransaction rt = RecurringTransaction.builder()
                     .id(UUID.randomUUID())
+                    .updatedById(userId)
+                    .addedById(userId)
                     .description("Monthly subscription")
                     .amount(15.99)
                     .variableAmount(false)
@@ -512,16 +515,15 @@ class DefaultRecurringTransactionServiceTest {
                     .dayOfMonth(15)
                     .nextOccurrenceDate(nextOccurrenceDate)
                     .endDate(LocalDate.now().plusMonths(6))
-                    .transactionStatus(TransactionStatus.UPCOMING)
                     .status(RecurringTransactionStatus.ACTIVE)
                     .createdAt(Instant.now())
                     .updatedAt(Instant.now())
                     .build();
 
-            User user = User.builder().id(userId).firstName("John").lastName("Doe").build();
-
-            when(recurringTransactionRepository.findSummariesByUserIds(any(), any()))
-                    .thenReturn(List.of(summary));
+            when(householdService.getHouseholdMembersUserIds(userId))
+                    .thenReturn(List.of(userId));
+            when(recurringTransactionRepository.findByUserIds(any(), any()))
+                    .thenReturn(List.of(rt));
             when(userClient.getUsersByIds(any())).thenAnswer(invocation -> {
                 List<UUID> ids = invocation.getArgument(0);
                 return ids.stream()
@@ -535,50 +537,51 @@ class DefaultRecurringTransactionServiceTest {
             assertEquals(1, result.size(), "should return 1 summary");
 
             RecurringTransactionSummary resultSummary = result.getFirst();
-            assertEquals("Monthly subscription", resultSummary.description(), "description should match");
-            assertEquals(15.99, resultSummary.amount(), "amount should match");
-            assertEquals(category, resultSummary.category(), "category should match");
-            assertEquals(account, resultSummary.account(), "account should match");
-            assertEquals(TransactionStatus.UPCOMING, resultSummary.transactionStatus(), "transactionStatus should match");
-            assertEquals(RecurringTransactionStatus.ACTIVE, resultSummary.status(), "status should match");
-            assertEquals(nextOccurrenceDate, resultSummary.nextOccurrenceDate(), "nextOccurrenceDate should match");
+            assertEquals("Monthly subscription", resultSummary.recurringTransaction().description(), "description should match");
+            assertEquals(15.99, resultSummary.recurringTransaction().amount(), "amount should match");
+            assertEquals(category, resultSummary.recurringTransaction().category(), "category should match");
+            assertEquals(account, resultSummary.recurringTransaction().account(), "account should match");
+            assertEquals(RecurringTransactionStatus.ACTIVE, resultSummary.recurringTransaction().status(), "status should match");
+            assertEquals(nextOccurrenceDate, resultSummary.recurringTransaction().nextOccurrenceDate(), "nextOccurrenceDate should match");
 
             int expectedRemainingDays = (int) ChronoUnit.DAYS.between(LocalDate.now(), nextOccurrenceDate);
-            assertEquals(expectedRemainingDays, resultSummary.remainingDays(), "remainingDays should be computed from nextOccurrenceDate");
+            assertEquals(expectedRemainingDays, resultSummary.remainingDays(), "remainingDays should be days until next occurrence");
+            assertEquals(TransactionStatus.UPCOMING, resultSummary.transactionStatus(), "transactionStatus should be UPCOMING for future occurrence");
+
             assertNotNull(resultSummary.updatedBy(), "user should not be null");
             assertEquals("John", resultSummary.updatedBy().firstName(), "user firstName should match");
             assertEquals("Doe", resultSummary.updatedBy().lastName(), "user lastName should match");
 
-            verify(recurringTransactionRepository).findSummariesByUserIds(any(), any());
+            verify(recurringTransactionRepository).findByUserIds(any(), any());
             verify(userClient).getUsersByIds(any());
         }
 
         @Test
         void givenNextOccurrenceDateIsTomorrow_thenRemainingDaysIsOne() {
             UUID userId = UUID.randomUUID();
-            LocalDate today = LocalDate.now();
-            LocalDate tomorrow = today.plusDays(1);
+            LocalDate tomorrow = LocalDate.now().plusDays(1);
 
-            RecurringTransactionSummary summary = RecurringTransactionSummary.builder()
+            RecurringTransaction rt = RecurringTransaction.builder()
                     .id(UUID.randomUUID())
-                    .description("Monthly subscription")
-                    .amount(15.99)
+                    .updatedById(userId)
+                    .addedById(userId)
+                    .description("Rent")
+                    .amount(1200.0)
                     .variableAmount(false)
                     .category(category)
                     .account(account)
-                    .dayOfMonth(15)
+                    .dayOfMonth(1)
                     .nextOccurrenceDate(tomorrow)
-                    .endDate(today.plusMonths(6))
-                    .transactionStatus(TransactionStatus.UPCOMING)
+                    .endDate(LocalDate.now().plusMonths(12))
                     .status(RecurringTransactionStatus.ACTIVE)
                     .createdAt(Instant.now())
                     .updatedAt(Instant.now())
                     .build();
 
-            User user = User.builder().id(userId).firstName("John").lastName("Doe").build();
-
-            when(recurringTransactionRepository.findSummariesByUserIds(any(), any()))
-                    .thenReturn(List.of(summary));
+            when(householdService.getHouseholdMembersUserIds(userId))
+                    .thenReturn(List.of(userId));
+            when(recurringTransactionRepository.findByUserIds(any(), any()))
+                    .thenReturn(List.of(rt));
             when(userClient.getUsersByIds(any())).thenAnswer(invocation -> {
                 List<UUID> ids = invocation.getArgument(0);
                 return ids.stream()
@@ -588,21 +591,19 @@ class DefaultRecurringTransactionServiceTest {
 
             List<RecurringTransactionSummary> result = service.getRecurringTransactionsByUserId(userId);
 
-            assertNotNull(result, "result should not be null");
             assertEquals(1, result.size(), "should return 1 summary");
-
-            RecurringTransactionSummary resultSummary = result.getFirst();
-            assertEquals(1, resultSummary.remainingDays(), "remainingDays should be 1 when nextOccurrenceDate is tomorrow");
-
-            verify(recurringTransactionRepository).findSummariesByUserIds(any(), any());
-            verify(userClient).getUsersByIds(any());
+            RecurringTransactionSummary summary = result.getFirst();
+            assertEquals(1, summary.remainingDays(), "remainingDays should be 1 when next occurrence is tomorrow");
+            assertEquals(TransactionStatus.UPCOMING, summary.transactionStatus(), "transactionStatus should be UPCOMING");
         }
 
         @Test
         void givenNoRecurringTransactions_thenReturnsEmptyList() {
             UUID userId = UUID.randomUUID();
 
-            when(recurringTransactionRepository.findSummariesByUserIds(any(), any()))
+            when(householdService.getHouseholdMembersUserIds(userId))
+                    .thenReturn(List.of(userId));
+            when(recurringTransactionRepository.findByUserIds(any(), any()))
                     .thenReturn(List.of());
 
             List<RecurringTransactionSummary> result = service.getRecurringTransactionsByUserId(userId);
@@ -610,7 +611,7 @@ class DefaultRecurringTransactionServiceTest {
             assertNotNull(result, "result should not be null");
             assertTrue(result.isEmpty(), "should return empty list");
 
-            verify(recurringTransactionRepository).findSummariesByUserIds(any(), any());
+            verify(recurringTransactionRepository).findByUserIds(any(), any());
         }
     }
 
@@ -778,8 +779,8 @@ class DefaultRecurringTransactionServiceTest {
 
             RecurringTransactionSummary summary = service.updateRecurringTransaction(updateCommand);
 
-            assertEquals(recurringId, summary.id(), "id should be preserved");
-            assertEquals("Updated subscription", summary.description(), "description should be updated");
+            assertEquals(recurringId, summary.recurringTransaction().id(), "id should be preserved");
+            assertEquals("Updated subscription", summary.recurringTransaction().description(), "description should be updated");
 
             verify(recurringTransactionRepository, times(1)).findById(recurringId);
             verify(householdService, times(1)).validateHouseholdAccess(userId, account.user().id());

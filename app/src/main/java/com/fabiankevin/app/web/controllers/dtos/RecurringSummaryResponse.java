@@ -5,6 +5,7 @@ import com.fabiankevin.app.accounts.web.dtos.AccountResponse;
 import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.web.dtos.CategoryResponse;
 import com.fabiankevin.app.models.User;
+import com.fabiankevin.app.models.recurring_transactions.RecurringTransaction;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionStatus;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionSummary;
 import com.fabiankevin.app.models.recurring_transactions.TransactionStatus;
@@ -47,14 +48,14 @@ public record RecurringSummaryResponse(
         @Schema(description = "End date (null when noEndDate is true)")
         LocalDate endDate,
 
-        @Schema(description = "Days remaining until next occurrence", example = "5")
-        int remainingDays,
-
-        @Schema(description = "Transaction status", example = "UPCOMING")
-        TransactionStatus transactionStatus,
-
         @Schema(description = "Recurring transaction status", example = "ACTIVE")
         RecurringTransactionStatus status,
+
+        @Schema(description = "Days until next occurrence", example = "10")
+        int remainingDays,
+
+        @Schema(description = "Transaction status derived from occurrence date", example = "UPCOMING")
+        TransactionStatus transactionStatus,
 
         @Schema(description = "User who updated the recurring transaction",
                 exampleClasses = UserResponse.class)
@@ -67,25 +68,26 @@ public record RecurringSummaryResponse(
         Instant updatedAt
 ) {
     public static RecurringSummaryResponse from(RecurringTransactionSummary summary) {
-        Category category = summary.category();
-        Account account = summary.account();
+        RecurringTransaction rt = summary.recurringTransaction();
+        Category category = rt.category();
+        Account account = rt.account();
         User updatedBy = summary.updatedBy();
         return RecurringSummaryResponse.builder()
-                .id(summary.id())
-                .description(summary.description())
-                .amount(summary.amount())
-                .variableAmount(summary.variableAmount())
+                .id(rt.id())
+                .description(rt.description())
+                .amount(rt.amount())
+                .variableAmount(rt.variableAmount())
                 .category(category != null ? CategoryResponse.from(category) : null)
                 .account(account != null ? AccountResponse.from(account, updatedBy) : null)
-                .dayOfMonth(summary.dayOfMonth())
-                .nextOccurrenceDate(summary.nextOccurrenceDate())
-                .endDate(summary.endDate())
+                .dayOfMonth(rt.dayOfMonth())
+                .nextOccurrenceDate(rt.nextOccurrenceDate())
+                .endDate(rt.endDate())
+                .status(rt.status())
                 .remainingDays(summary.remainingDays())
                 .transactionStatus(summary.transactionStatus())
-                .status(summary.status())
                 .updatedBy(UserResponse.from(updatedBy))
-                .createdAt(summary.createdAt())
-                .updatedAt(summary.updatedAt())
+                .createdAt(rt.createdAt())
+                .updatedAt(rt.updatedAt())
                 .build();
     }
 }

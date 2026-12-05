@@ -6,9 +6,9 @@ import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.models.enums.TransactionType;
+import com.fabiankevin.app.models.recurring_transactions.RecurringTransaction;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionStatus;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionSummary;
-import com.fabiankevin.app.models.recurring_transactions.TransactionStatus;
 import com.fabiankevin.app.services.recurring_transactions.commands.CreateRecurringTransactionCommand;
 import com.fabiankevin.app.services.recurring_transactions.commands.UpdateRecurringTransactionCommand;
 import com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType;
@@ -86,8 +86,10 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .build();
 
-            RecurringTransactionSummary expected = RecurringTransactionSummary.builder()
+            RecurringTransaction rt = RecurringTransaction.builder()
                     .id(recurringTransactionId)
+                    .updatedById(userId)
+                    .addedById(userId)
                     .description("Netflix")
                     .amount(15.99)
                     .variableAmount(false)
@@ -96,12 +98,14 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .dayOfMonth(1)
                     .nextOccurrenceDate(LocalDate.of(2025, 2, 1))
                     .endDate(null)
-                    .remainingDays(31)
-                    .transactionStatus(TransactionStatus.UPCOMING)
                     .status(RecurringTransactionStatus.ACTIVE)
-                    .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
                     .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
+                    .build();
+
+            RecurringTransactionSummary expected = RecurringTransactionSummary.builder()
+                    .recurringTransaction(rt)
+                    .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
                     .build();
 
             when(delegate.create(command)).thenReturn(expected);
@@ -112,7 +116,7 @@ class SyncChangeAwareRecurringTransactionServiceTest {
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
             CreateSyncChangeCommand change = captor.getValue();
-            assertThat(change.userId()).isEqualTo(expected.account().user().id());
+            assertThat(change.userId()).isEqualTo(expected.recurringTransaction().account().user().id());
             assertThat(change.entityType()).isEqualTo(EntityType.RECURRING_TRANSACTIONS);
             assertThat(change.entityId()).isEqualTo(recurringTransactionId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.CREATE);
@@ -159,8 +163,10 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .updatedAt(Instant.parse("2025-06-01T10:00:00Z"))
                     .build();
 
-            RecurringTransactionSummary expected = RecurringTransactionSummary.builder()
+            RecurringTransaction rt = RecurringTransaction.builder()
                     .id(recurringTransactionId)
+                    .updatedById(userId)
+                    .addedById(userId)
                     .description("Utilities")
                     .amount(0)
                     .variableAmount(true)
@@ -169,12 +175,14 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .dayOfMonth(15)
                     .nextOccurrenceDate(LocalDate.of(2025, 7, 15))
                     .endDate(LocalDate.of(2025, 12, 1))
-                    .remainingDays(44)
-                    .transactionStatus(TransactionStatus.UPCOMING)
                     .status(RecurringTransactionStatus.ACTIVE)
-                    .updatedBy(User.builder().id(userId).firstName("Jane").lastName("Smith").build())
                     .createdAt(Instant.parse("2025-06-01T10:00:00Z"))
                     .updatedAt(Instant.parse("2025-06-01T10:00:00Z"))
+                    .build();
+
+            RecurringTransactionSummary expected = RecurringTransactionSummary.builder()
+                    .recurringTransaction(rt)
+                    .updatedBy(User.builder().id(userId).firstName("Jane").lastName("Smith").build())
                     .build();
 
             when(delegate.create(command)).thenReturn(expected);
@@ -235,8 +243,10 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .build();
 
-            RecurringTransactionSummary expected = RecurringTransactionSummary.builder()
+            RecurringTransaction rt = RecurringTransaction.builder()
                     .id(recurringTransactionId)
+                    .updatedById(userId)
+                    .addedById(userId)
                     .description("Netflix Premium")
                     .amount(19.99)
                     .variableAmount(false)
@@ -245,12 +255,14 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .dayOfMonth(1)
                     .nextOccurrenceDate(LocalDate.of(2025, 2, 1))
                     .endDate(null)
-                    .remainingDays(31)
-                    .transactionStatus(TransactionStatus.UPCOMING)
                     .status(RecurringTransactionStatus.ACTIVE)
-                    .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
                     .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .updatedAt(Instant.parse("2025-06-01T10:00:00Z"))
+                    .build();
+
+            RecurringTransactionSummary expected = RecurringTransactionSummary.builder()
+                    .recurringTransaction(rt)
+                    .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
                     .build();
 
             when(delegate.updateRecurringTransaction(command)).thenReturn(expected);
@@ -261,7 +273,7 @@ class SyncChangeAwareRecurringTransactionServiceTest {
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
             CreateSyncChangeCommand change = captor.getValue();
-            assertThat(change.userId()).isEqualTo(expected.account().user().id());
+            assertThat(change.userId()).isEqualTo(expected.recurringTransaction().account().user().id());
             assertThat(change.entityType()).isEqualTo(EntityType.RECURRING_TRANSACTIONS);
             assertThat(change.entityId()).isEqualTo(recurringTransactionId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.UPDATE);
@@ -309,8 +321,10 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .updatedAt(Instant.parse("2024-01-01T00:00:00Z"))
                     .build();
 
-            RecurringTransactionSummary expected = RecurringTransactionSummary.builder()
+            RecurringTransaction rt = RecurringTransaction.builder()
                     .id(recurringTransactionId)
+                    .updatedById(userId)
+                    .addedById(userId)
                     .description("Spotify Family")
                     .amount(9.99)
                     .variableAmount(false)
@@ -319,12 +333,14 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .dayOfMonth(20)
                     .nextOccurrenceDate(LocalDate.of(2025, 12, 20))
                     .endDate(LocalDate.of(2027, 11, 10))
-                    .remainingDays(375)
-                    .transactionStatus(TransactionStatus.UPCOMING)
                     .status(RecurringTransactionStatus.ACTIVE)
-                    .updatedBy(User.builder().id(userId).firstName("Alice").lastName("Wonder").build())
                     .createdAt(Instant.parse("2024-01-01T00:00:00Z"))
                     .updatedAt(Instant.parse("2025-06-01T10:00:00Z"))
+                    .build();
+
+            RecurringTransactionSummary expected = RecurringTransactionSummary.builder()
+                    .recurringTransaction(rt)
+                    .updatedBy(User.builder().id(userId).firstName("Alice").lastName("Wonder").build())
                     .build();
 
             when(delegate.updateRecurringTransaction(command)).thenReturn(expected);
@@ -371,8 +387,10 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .build();
 
-            RecurringTransactionSummary summary = RecurringTransactionSummary.builder()
+            RecurringTransaction rt = RecurringTransaction.builder()
                     .id(UUID.randomUUID())
+                    .updatedById(userId)
+                    .addedById(userId)
                     .description("Netflix")
                     .amount(15.99)
                     .variableAmount(false)
@@ -381,12 +399,14 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .dayOfMonth(1)
                     .nextOccurrenceDate(LocalDate.of(2025, 2, 1))
                     .endDate(null)
-                    .remainingDays(31)
-                    .transactionStatus(TransactionStatus.UPCOMING)
                     .status(RecurringTransactionStatus.ACTIVE)
-                    .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
                     .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
+                    .build();
+
+            RecurringTransactionSummary summary = RecurringTransactionSummary.builder()
+                    .recurringTransaction(rt)
+                    .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
                     .build();
 
             when(delegate.getRecurringTransactionsByUserId(userId)).thenReturn(List.of(summary));
@@ -428,8 +448,10 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .build();
 
-            RecurringTransactionSummary existing = RecurringTransactionSummary.builder()
+            RecurringTransaction rt = RecurringTransaction.builder()
                     .id(id)
+                    .updatedById(userId)
+                    .addedById(userId)
                     .description("Netflix")
                     .amount(15.99)
                     .variableAmount(false)
@@ -438,12 +460,14 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .dayOfMonth(1)
                     .nextOccurrenceDate(LocalDate.of(2025, 2, 1))
                     .endDate(null)
-                    .remainingDays(31)
-                    .transactionStatus(TransactionStatus.UPCOMING)
                     .status(RecurringTransactionStatus.ACTIVE)
-                    .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
                     .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
+                    .build();
+
+            RecurringTransactionSummary existing = RecurringTransactionSummary.builder()
+                    .recurringTransaction(rt)
+                    .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
                     .build();
 
             when(delegate.getRecurringTransactionsByUserId(userId)).thenReturn(List.of(existing));
