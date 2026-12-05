@@ -2,6 +2,7 @@
 CREATE TABLE IF NOT EXISTS recurring_transactions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
     updated_by UUID NOT NULL,
+    added_by UUID NULL,
     description VARCHAR(255) NULL,
     amount NUMERIC(12, 2) NOT NULL,
     variable_amount BOOLEAN NOT NULL DEFAULT FALSE,

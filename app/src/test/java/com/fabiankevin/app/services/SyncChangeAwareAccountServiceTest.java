@@ -242,8 +242,8 @@ class SyncChangeAwareAccountServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.ACCOUNTS);
             assertThat(change.entityId()).isEqualTo(accountId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.DELETE);
-            AccountSummary capturedSummary = jsonMapper.readValue(change.payload(), AccountSummary.class);
-            assertThat(capturedSummary).isEqualTo(existing);
+            Account capturedAccount = jsonMapper.readValue(change.payload(), Account.class);
+            assertThat(capturedAccount).isEqualTo(existing.account());
         }
 
         @Test
@@ -272,8 +272,8 @@ class SyncChangeAwareAccountServiceTest {
 
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            AccountSummary capturedSummary = jsonMapper.readValue(captor.getValue().payload(), AccountSummary.class);
-            assertThat(capturedSummary).isEqualTo(existing);
+            Account capturedAccount = jsonMapper.readValue(captor.getValue().payload(), Account.class);
+            assertThat(capturedAccount).isEqualTo(existing.account());
         }
     }
 

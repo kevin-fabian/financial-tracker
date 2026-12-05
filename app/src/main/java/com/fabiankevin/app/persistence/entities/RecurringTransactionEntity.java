@@ -38,6 +38,9 @@ public class RecurringTransactionEntity {
     @Column(name = "updated_by", nullable = false)
     private UUID updatedBy;
 
+    @Column(name = "added_by")
+    private UUID addedBy;
+
     @Column(length = 255)
     private String description;
 
@@ -79,6 +82,7 @@ public class RecurringTransactionEntity {
         return RecurringTransactionEntity.builder()
                 .id(recurringTransaction.id())
                 .updatedBy(recurringTransaction.updatedById())
+                .addedBy(recurringTransaction.addedById())
                 .description(recurringTransaction.description())
                 .amount(recurringTransaction.amount())
                 .variableAmount(recurringTransaction.variableAmount())
@@ -97,6 +101,7 @@ public class RecurringTransactionEntity {
         return RecurringTransaction.builder()
                 .id(this.id)
                 .updatedById(this.updatedBy)
+                .addedById(this.addedBy)
                 .description(this.description)
                 .amount(this.amount)
                 .variableAmount(this.variableAmount)

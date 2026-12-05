@@ -299,7 +299,7 @@ class SyncChangeAwareShoppingListServiceTest {
             CreateSyncChangeCommand change = captor.getValue();
             assertThat(change.userId()).isEqualTo(userId);
             assertThat(change.entityType()).isEqualTo(EntityType.SHOPPING_LIST_ITEMS);
-            assertThat(change.entityId()).isEqualTo(itemId);
+            assertThat(change.entityId()).isEqualTo(listId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.CREATE);
             ShoppingItem expectedItem = jsonMapper.readValue(change.payload(), ShoppingItem.class);
             ShoppingItem expectedItemFromSummary = itemSummary.toModel();

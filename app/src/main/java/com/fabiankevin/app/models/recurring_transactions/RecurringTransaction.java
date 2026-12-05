@@ -12,6 +12,7 @@ import java.util.UUID;
 public record RecurringTransaction(
         UUID id,
         UUID updatedById,
+        UUID addedById,
         String description,
         double amount,
         boolean variableAmount,

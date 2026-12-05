@@ -63,13 +63,10 @@ public class SyncChangeAwareShoppingListService implements ShoppingListService {
     @Override
     public ShoppingListSummary addShoppingItem(CreateShoppingItemCommand command) {
         ShoppingListSummary result = delegate.addShoppingItem(command);
-        ShoppingItemSummary addedItem = result.items().stream()
+        result.items().stream()
                 .filter(item -> item.name().equals(command.name()))
                 .findFirst()
-                .orElse(null);
-        if (addedItem != null) {
-            registerItemCreateChange(addedItem, command.addedBy());
-        }
+                .ifPresent(addedItem -> registerItemCreateChange(addedItem, command.shoppingListId(), command.addedBy()));
         return result;
     }
 
@@ -133,11 +130,11 @@ public class SyncChangeAwareShoppingListService implements ShoppingListService {
                 .build());
     }
 
-    private void registerItemCreateChange(ShoppingItemSummary summary, UUID userId) {
+    private void registerItemCreateChange(ShoppingItemSummary summary, UUID shoppingListId, UUID userId) {
         syncChangeService.create(CreateSyncChangeCommand.builder()
                 .userId(userId)
                 .entityType(EntityType.SHOPPING_LIST_ITEMS)
-                .entityId(summary.id())
+                .entityId(shoppingListId)
                 .operation(SyncChangeOperationType.CREATE)
                 .payload(toJson(summary.toModel()))
                 .build());

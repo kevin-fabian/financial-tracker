@@ -695,6 +695,7 @@ class RecurringTransactionControllerIntegrationTest {
 
             RecurringTransaction recurringTransaction = RecurringTransaction.builder()
                     .updatedById(userId)
+                    .addedById(userId)
                     .description("Monthly subscription")
                     .amount(15.99)
                     .variableAmount(false)
@@ -1718,6 +1719,7 @@ class RecurringTransactionControllerIntegrationTest {
 
             RecurringTransaction recurringTransaction = RecurringTransaction.builder()
                     .updatedById(userId)
+                    .addedById(userId)
                     .description("Due transaction")
                     .amount(10.0)
                     .variableAmount(false)
@@ -1753,6 +1755,7 @@ class RecurringTransactionControllerIntegrationTest {
 
             RecurringTransaction recurringTransaction = RecurringTransaction.builder()
                     .updatedById(userId)
+                    .addedById(userId)
                     .description("Due transaction")
                     .amount(10.0)
                     .variableAmount(false)
@@ -1783,6 +1786,7 @@ class RecurringTransactionControllerIntegrationTest {
             for (int i = 0; i < 10; i++) {
                 RecurringTransaction recurringTransaction = RecurringTransaction.builder()
                         .updatedById(userId)
+                        .addedById(userId)
                         .description("Due transaction " + i)
                         .amount(10.0 + i)
                         .variableAmount(false)

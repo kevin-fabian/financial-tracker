@@ -31,6 +31,7 @@ public record RecurringTransactionSummary(
         return new RecurringTransaction(
                 id,
                 null,
+                updatedBy != null ? updatedBy.id() : null,
                 description,
                 amount,
                 variableAmount,

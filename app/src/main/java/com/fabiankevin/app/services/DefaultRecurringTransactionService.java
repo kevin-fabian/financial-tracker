@@ -70,6 +70,7 @@ public class DefaultRecurringTransactionService implements RecurringTransactionS
         RecurringTransaction recurringTransaction = RecurringTransaction.builder()
                 .id(command.id() != null ? command.id() : UUID.randomUUID())
                 .updatedById(command.userId())
+                .addedById(command.userId())
                 .description(command.description())
                 .amount(command.amount())
                 .variableAmount(command.variableAmount())
