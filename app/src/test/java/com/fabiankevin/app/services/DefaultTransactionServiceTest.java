@@ -359,6 +359,7 @@ class DefaultTransactionServiceTest {
 
         when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(existing));
         doNothing().when(householdService).validateHouseholdAccess(userId, userId);
+        when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(userId));
         when(accountRepository.findById(newAccountId)).thenReturn(Optional.of(Account.builder().id(newAccountId).user(User.of(userId)).name("NEW").currency(Currency.getInstance("PHP")).build()));
         when(categoryRepository.findById(newCategoryId)).thenReturn(Optional.of(Category.builder().id(newCategoryId).type(TransactionType.EXPENSE).userId(userId).name("NEWCAT").build()));
         when(transactionRepository.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -369,8 +370,52 @@ class DefaultTransactionServiceTest {
         assertEquals("updated", updated.description());
         verify(transactionRepository, times(1)).findById(transactionId);
         verify(householdService, times(1)).validateHouseholdAccess(userId, userId);
+        verify(householdService, times(1)).getHouseholdMembersUserIds(userId);
         verify(accountRepository, times(1)).findById(newAccountId);
         verify(categoryRepository, times(1)).findById(newCategoryId);
+        verify(transactionRepository, times(1)).update(any());
+    }
+
+    @Test
+    void patchTransaction_givenHouseholdMemberAccount_thenShouldUpdate() {
+        UUID userId = UUID.randomUUID();
+        UUID memberUserId = UUID.randomUUID();
+        UUID transactionId = UUID.randomUUID();
+        UUID memberAccountId = UUID.randomUUID();
+
+        Transaction existing = Transaction.builder()
+                .id(transactionId)
+                .account(Account.builder().id(UUID.randomUUID()).user(User.of(userId)).name("GCASH").currency(Currency.getInstance("PHP")).build())
+                .category(Category.builder().id(UUID.randomUUID()).type(TransactionType.EXPENSE).userId(userId).name("FOOD").build())
+                .type(TransactionType.EXPENSE)
+                .amount(100)
+                .description("old")
+                .transactionDate(LocalDate.now())
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
+                .addedBy(User.of(userId))
+                .updatedBy(User.of(userId))
+                .build();
+
+        PatchTransactionCommand command = PatchTransactionCommand.builder()
+                .id(transactionId)
+                .accountId(memberAccountId)
+                .userId(userId)
+                .build();
+
+        when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(existing));
+        doNothing().when(householdService).validateHouseholdAccess(userId, userId);
+        when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(userId, memberUserId));
+        when(accountRepository.findById(memberAccountId)).thenReturn(Optional.of(
+                Account.builder().id(memberAccountId).user(User.of(memberUserId)).name("MEMBER_ACCT").currency(Currency.getInstance("PHP")).build()));
+        when(transactionRepository.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userClient.getUsersByIds(any())).thenReturn(List.of(User.of(userId), User.of(memberUserId)));
+
+        Transaction updated = transactionService.patchTransaction(command);
+
+        assertEquals(memberAccountId, updated.account().id());
+        verify(householdService, times(1)).getHouseholdMembersUserIds(userId);
+        verify(accountRepository, times(1)).findById(memberAccountId);
         verify(transactionRepository, times(1)).update(any());
     }
 
@@ -430,10 +475,49 @@ class DefaultTransactionServiceTest {
         verify(transactionRepository, never()).update(any());
     }
 
+    @Test
+    void patchTransaction_givenAccountNotInHousehold_thenThrowsAccountNotFound() {
+        UUID userId = UUID.randomUUID();
+        UUID outsiderUserId = UUID.randomUUID();
+        UUID transactionId = UUID.randomUUID();
+        UUID outsiderAccountId = UUID.randomUUID();
+
+        Transaction existing = Transaction.builder()
+                .id(transactionId)
+                .account(Account.builder().id(UUID.randomUUID()).user(User.of(userId)).name("GCASH").currency(Currency.getInstance("PHP")).build())
+                .category(Category.builder().id(UUID.randomUUID()).type(TransactionType.EXPENSE).userId(userId).name("FOOD").build())
+                .type(TransactionType.EXPENSE)
+                .amount(100)
+                .description("old")
+                .transactionDate(LocalDate.now())
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
+                .addedBy(User.of(userId))
+                .updatedBy(User.of(userId))
+                .build();
+
+        PatchTransactionCommand command = PatchTransactionCommand.builder()
+                .id(transactionId)
+                .accountId(outsiderAccountId)
+                .userId(userId)
+                .build();
+
+        when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(existing));
+        doNothing().when(householdService).validateHouseholdAccess(userId, userId);
+        when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(userId));
+        when(accountRepository.findById(outsiderAccountId)).thenReturn(Optional.of(
+                Account.builder().id(outsiderAccountId).user(User.of(outsiderUserId)).name("OUTSIDER").currency(Currency.getInstance("PHP")).build()));
+
+        assertThrows(AccountNotFoundException.class, () -> transactionService.patchTransaction(command));
+        verify(householdService, times(1)).getHouseholdMembersUserIds(userId);
+        verify(accountRepository, times(1)).findById(outsiderAccountId);
+        verify(transactionRepository, never()).update(any());
+    }
+
     @Nested
     class DeleteTransaction {
         @Test
-        void givenExistingTransactionAndUserHasHousehold_thenShouldDeleteAndPublishEvent() {
+        void givenExistingTransactionOwnedByUser_thenShouldDelete() {
             UUID userId = UUID.randomUUID();
             UUID transactionId = UUID.randomUUID();
 
@@ -452,25 +536,24 @@ class DefaultTransactionServiceTest {
                     .build();
 
             when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(existing));
-            doNothing().when(householdService).validateHouseholdAccess(userId, userId);
-            when(transactionRepository.deleteByIdAndUserId(transactionId, userId)).thenReturn(1);
+            when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(userId));
 
             transactionService.deleteTransaction(transactionId, userId);
 
             verify(transactionRepository, times(1)).findById(transactionId);
-            verify(householdService, times(1)).validateHouseholdAccess(userId, userId);
-            verify(transactionRepository, times(1)).deleteByIdAndUserId(transactionId, userId);
-            verify(transactionRepository, never()).deleteByIdAndAddedBy(any(), any());
+            verify(householdService, times(1)).getHouseholdMembersUserIds(userId);
+            verify(transactionRepository, times(1)).deleteById(transactionId);
         }
 
         @Test
-        void givenExistingTransactionButUserHasNoParty_thenShouldDeleteWithoutPublishing() {
+        void givenTransactionOwnedByHouseholdMember_thenShouldDelete() {
             UUID userId = UUID.randomUUID();
+            UUID memberUserId = UUID.randomUUID();
             UUID transactionId = UUID.randomUUID();
 
             Transaction existing = Transaction.builder()
                     .id(transactionId)
-                    .account(Account.builder().id(UUID.randomUUID()).user(User.of(userId)).name("GCASH").currency(Currency.getInstance("PHP")).build())
+                    .account(Account.builder().id(UUID.randomUUID()).user(User.of(memberUserId)).name("GCASH").currency(Currency.getInstance("PHP")).build())
                     .category(Category.builder().id(UUID.randomUUID()).type(TransactionType.EXPENSE).userId(userId).name("FOOD").build())
                     .type(TransactionType.EXPENSE)
                     .amount(100)
@@ -483,15 +566,13 @@ class DefaultTransactionServiceTest {
                     .build();
 
             when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(existing));
-            doNothing().when(householdService).validateHouseholdAccess(userId, userId);
-            when(transactionRepository.deleteByIdAndUserId(transactionId, userId)).thenReturn(1);
+            when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(userId, memberUserId));
 
             transactionService.deleteTransaction(transactionId, userId);
 
             verify(transactionRepository, times(1)).findById(transactionId);
-            verify(householdService, times(1)).validateHouseholdAccess(userId, userId);
-            verify(transactionRepository, times(1)).deleteByIdAndUserId(transactionId, userId);
-            verify(transactionRepository, never()).deleteByIdAndAddedBy(any(), any());
+            verify(householdService, times(1)).getHouseholdMembersUserIds(userId);
+            verify(transactionRepository, times(1)).deleteById(transactionId);
         }
 
         @Test
@@ -503,70 +584,37 @@ class DefaultTransactionServiceTest {
 
             assertThrows(TransactionNotFoundException.class, () -> transactionService.deleteTransaction(transactionId, userId));
             verify(transactionRepository, times(1)).findById(transactionId);
-            verify(householdService, never()).validateHouseholdAccess(any(), any());
-            verify(transactionRepository, never()).deleteByIdAndUserId(any(), any());
+            verify(householdService, never()).getHouseholdMembersUserIds(any());
+            verify(transactionRepository, never()).deleteById(any());
         }
 
         @Test
-        void givenTransactionAddedByUserButAccountBelongsToAnotherUser_thenShouldDeleteAndPublishEvent() {
+        void givenTransactionOwnedByNonHouseholdMember_thenShouldThrowForbidden() {
             UUID userId = UUID.randomUUID();
-            UUID otherUserId = UUID.randomUUID();
-            UUID transactionId = UUID.randomUUID();
-
-            Transaction transaction = Transaction.builder()
-                    .id(transactionId)
-                    .account(Account.builder().id(UUID.randomUUID()).user(User.of(otherUserId)).name("GCASH").currency(Currency.getInstance("PHP")).build())
-                    .category(Category.builder().id(UUID.randomUUID()).type(TransactionType.EXPENSE).userId(userId).name("FOOD").build())
-                    .type(TransactionType.EXPENSE)
-                    .amount(100)
-                    .description("deleted")
-                    .transactionDate(LocalDate.now())
-                    .createdAt(Instant.now())
-                    .updatedAt(Instant.now())
-                    .addedBy(User.of(userId))
-                    .updatedBy(User.of(userId))
-                    .build();
-
-            when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(transaction));
-            doNothing().when(householdService).validateHouseholdAccess(userId, otherUserId);
-            when(transactionRepository.deleteByIdAndAddedBy(transactionId, userId)).thenReturn(1);
-
-            transactionService.deleteTransaction(transactionId, userId);
-
-            verify(transactionRepository, times(1)).findById(transactionId);
-            verify(householdService, times(1)).validateHouseholdAccess(userId, otherUserId);
-            verify(transactionRepository, times(1)).deleteByIdAndAddedBy(transactionId, userId);
-        }
-
-        @Test
-        void givenTransactionBelongsToAnotherUser_thenShouldThrow() {
-            UUID userId = UUID.randomUUID();
-            UUID otherUserId = UUID.randomUUID();
+            UUID outsiderUserId = UUID.randomUUID();
             UUID transactionId = UUID.randomUUID();
 
             Transaction otherTransaction = Transaction.builder()
                     .id(transactionId)
-                    .account(Account.builder().id(UUID.randomUUID()).user(User.of(otherUserId)).name("GCASH").currency(Currency.getInstance("PHP")).build())
-                    .category(Category.builder().id(UUID.randomUUID()).type(TransactionType.EXPENSE).userId(otherUserId).name("FOOD").build())
+                    .account(Account.builder().id(UUID.randomUUID()).user(User.of(outsiderUserId)).name("GCASH").currency(Currency.getInstance("PHP")).build())
+                    .category(Category.builder().id(UUID.randomUUID()).type(TransactionType.EXPENSE).userId(outsiderUserId).name("FOOD").build())
                     .type(TransactionType.EXPENSE)
                     .amount(100)
                     .description("other")
                     .transactionDate(LocalDate.now())
                     .createdAt(Instant.now())
                     .updatedAt(Instant.now())
-                    .addedBy(User.of(otherUserId))
-                    .updatedBy(User.of(otherUserId))
+                    .addedBy(User.of(outsiderUserId))
+                    .updatedBy(User.of(outsiderUserId))
                     .build();
 
             when(transactionRepository.findById(transactionId)).thenReturn(Optional.of(otherTransaction));
-            doThrow(new ForbiddenException("User is not a member of the household that owns this resource"))
-                    .when(householdService).validateHouseholdAccess(userId, otherUserId);
+            when(householdService.getHouseholdMembersUserIds(userId)).thenReturn(List.of(userId));
 
             assertThrows(ForbiddenException.class, () -> transactionService.deleteTransaction(transactionId, userId));
             verify(transactionRepository, times(1)).findById(transactionId);
-            verify(householdService, times(1)).validateHouseholdAccess(userId, otherUserId);
-            verify(transactionRepository, never()).deleteByIdAndUserId(any(), any());
-            verify(transactionRepository, never()).deleteByIdAndAddedBy(any(), any());
+            verify(householdService, times(1)).getHouseholdMembersUserIds(userId);
+            verify(transactionRepository, never()).deleteById(any());
         }
     }
 

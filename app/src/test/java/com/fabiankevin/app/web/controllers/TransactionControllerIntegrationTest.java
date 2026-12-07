@@ -1456,7 +1456,7 @@ class TransactionControllerIntegrationTest {
     class DeleteTransaction {
 
         @Test
-        void givenExistingTransaction_shouldReturnNoContent() throws Exception {
+        void givenExistingTransaction_shouldDeleteAndReturnNoContent() throws Exception {
             Transaction created = transactionService.addTransaction(
                     AddTransactionCommand.builder()
                             .amount(100)
@@ -1519,7 +1519,7 @@ class TransactionControllerIntegrationTest {
         }
 
         @Test
-        void givenTransactionOwnedByUserA_thenReturnNoContent() throws Exception {
+        void givenTransactionOwnedByUserA_shouldDeleteAndReturnNoContent() throws Exception {
             UUID userA = UUID.randomUUID();
             UUID userB = UUID.randomUUID();
 

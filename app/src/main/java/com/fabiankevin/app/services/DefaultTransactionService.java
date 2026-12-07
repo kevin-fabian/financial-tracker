@@ -9,6 +9,7 @@ import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
 import com.fabiankevin.app.exceptions.InvalidAmountException;
 import com.fabiankevin.app.exceptions.TransactionNotFoundException;
+import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.Page;
 import com.fabiankevin.app.models.SummarySeries;
 import com.fabiankevin.app.models.Transaction;
@@ -75,13 +76,12 @@ public class DefaultTransactionService implements TransactionService {
         Transaction existing = transactionRepository.findById(transactionId)
                 .orElseThrow(TransactionNotFoundException::new);
 
-        householdService.validateHouseholdAccess(userId, existing.account().user().id());
-
-        if (existing.account().user().id().equals(userId)) {
-            transactionRepository.deleteByIdAndUserId(transactionId, userId);
-        } else {
-            transactionRepository.deleteByIdAndAddedBy(transactionId, userId);
+        List<UUID> allowedUserIds = householdService.getHouseholdMembersUserIds(userId);
+        if (!allowedUserIds.contains(existing.account().user().id())) {
+            throw new ForbiddenException("User is not a member of the household that owns this resource");
         }
+
+        transactionRepository.deleteById(transactionId);
     }
 
     @Transactional
@@ -194,7 +194,6 @@ public class DefaultTransactionService implements TransactionService {
 
         Transaction existing = transactionRepository.findById(id)
                 .orElseThrow(TransactionNotFoundException::new);
-
         householdService.validateHouseholdAccess(userId, existing.account().user().id());
 
         if (command.amount() != null && command.amount() <= 0) {
@@ -204,8 +203,9 @@ public class DefaultTransactionService implements TransactionService {
         // validate and fetch new account if provided
         Account newAccount = null;
         if (command.accountId() != null) {
+            List<UUID> allowedUserIds = householdService.getHouseholdMembersUserIds(userId);
             newAccount = accountRepository.findById(command.accountId())
-                    .filter(a -> a.user().id().equals(userId))
+                    .filter(a -> allowedUserIds.contains(a.user().id()))
                     .orElseThrow(AccountNotFoundException::new);
         }
 
