@@ -23,6 +23,9 @@ import com.fabiankevin.app.services.commands.household.OrganizeHouseholdCommand;
 import com.fabiankevin.app.services.commands.household.PatchHouseholdCommand;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -83,6 +86,7 @@ public class DefaultHouseholdService implements HouseholdService {
         return toSummaryWithUsers(saved);
     }
 
+    @CacheEvict(value = "households", key = "#requestingUserId")
     @Transactional
     @Override
     public void removeMember(UUID householdId, UUID householdMemberId, UUID requestingUserId) {
@@ -132,6 +136,7 @@ public class DefaultHouseholdService implements HouseholdService {
         ));
     }
 
+    @Cacheable(value = "households", key = "#userId")
     @Override
     public List<HouseholdSummary> retrieveByUserId(UUID userId) {
         return householdRepository.retrieveByUserId(userId).stream()
@@ -170,6 +175,7 @@ public class DefaultHouseholdService implements HouseholdService {
         householdRepository.deleteById(householdId);
     }
 
+    @CachePut(value = "households", key = "#command.playerId")
     @Transactional
     @Override
     public Household patchHousehold(PatchHouseholdCommand command) {

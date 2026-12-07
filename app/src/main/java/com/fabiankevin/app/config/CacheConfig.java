@@ -16,7 +16,7 @@ public class CacheConfig {
     @Bean
     public Caffeine<Object, Object> defaultCaffeine() {
         return Caffeine.newBuilder()
-                .expireAfterWrite(Duration.ofMinutes(30))
+                .expireAfterWrite(Duration.ofMinutes(5))
                 .initialCapacity(100)
                 .maximumSize(10_000)
                 .recordStats();
@@ -24,7 +24,7 @@ public class CacheConfig {
 
     @Bean
     public CacheManager cacheManager(Caffeine<Object, Object> defaultCaffeine) {
-        CaffeineCacheManager cacheManager = new CaffeineCacheManager("categories", "accounts", "transactions", "icons");
+        CaffeineCacheManager cacheManager = new CaffeineCacheManager("categories", "accounts", "transactions", "icons", "households");
 
         cacheManager.setCaffeine(defaultCaffeine);
         return cacheManager;
