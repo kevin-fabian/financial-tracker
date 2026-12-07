@@ -9,6 +9,7 @@ import com.fabiankevin.app.web.controllers.dtos.shopping_list.CreateShoppingList
 import com.fabiankevin.app.web.controllers.dtos.shopping_list.PatchShoppingItemRequest;
 import com.fabiankevin.app.web.controllers.dtos.shopping_list.PatchShoppingListRequest;
 import com.fabiankevin.app.web.controllers.dtos.shopping_list.ShoppingListSummaryResponse;
+import com.fabiankevin.app.web.util.JwtTokenUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -54,7 +55,7 @@ public class ShoppingListController {
     @GetMapping
     public List<ShoppingListSummaryResponse> getShoppingLists
             (JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return shoppingListService.getShoppingListsByUserId(userId).stream()
                 .map(ShoppingListSummaryResponse::from)
                 .toList();
@@ -77,7 +78,7 @@ public class ShoppingListController {
     public ShoppingListSummaryResponse createShoppingList(
             @Valid @RequestBody CreateShoppingListRequest request,
             JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return ShoppingListSummaryResponse.from(shoppingListService.createShoppingList(request.toCommand(userId)));
     }
 
@@ -101,7 +102,7 @@ public class ShoppingListController {
             @Valid @RequestBody CompleteShoppingListRequest request,
             JwtAuthenticationToken jwtAuthenticationToken
     ) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return ShoppingListSummaryResponse.from(shoppingListService.completeShoppingList(request.toCommand(id, userId)));
     }
 
@@ -125,7 +126,7 @@ public class ShoppingListController {
             @Valid @RequestBody PatchShoppingListRequest request,
             JwtAuthenticationToken jwtAuthenticationToken
     ) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return ShoppingListSummaryResponse.from(shoppingListService.updateShoppingList(request.toCommand(id, userId)));
     }
 
@@ -150,7 +151,7 @@ public class ShoppingListController {
             @Valid @RequestBody CreateShoppingItemRequest request,
             JwtAuthenticationToken jwtAuthenticationToken
     ) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return ShoppingListSummaryResponse.from(shoppingListService.addShoppingItem(request.toCommand(id, userId)));
     }
 
@@ -175,7 +176,7 @@ public class ShoppingListController {
             @Valid @RequestBody PatchShoppingItemRequest request,
             JwtAuthenticationToken jwtAuthenticationToken
     ) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return ShoppingListSummaryResponse.from(shoppingListService.updateShoppingItem(request.toCommand(shoppingListId, itemId, userId)));
     }
 
@@ -197,7 +198,7 @@ public class ShoppingListController {
             @PathVariable UUID itemId,
             JwtAuthenticationToken jwtAuthenticationToken
     ) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         shoppingListService.deleteShoppingItem(DeleteShoppingItemCommand.builder()
                 .shoppingListId(shoppingListId)
                 .itemId(itemId)
@@ -222,7 +223,7 @@ public class ShoppingListController {
             @PathVariable UUID id,
             JwtAuthenticationToken jwtAuthenticationToken
     ) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         shoppingListService.deleteShoppingList(DeleteShoppingListCommand.builder()
                 .shoppingListId(id)
                 .userId(userId)

@@ -4,6 +4,7 @@ import com.fabiankevin.app.services.RecurringTransactionService;
 import com.fabiankevin.app.web.controllers.dtos.CreateRecurringTransactionRequest;
 import com.fabiankevin.app.web.controllers.dtos.PatchRecurringTransactionRequest;
 import com.fabiankevin.app.web.controllers.dtos.RecurringSummaryResponse;
+import com.fabiankevin.app.web.util.JwtTokenUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -57,7 +58,7 @@ public class RecurringTransactionController {
             @Valid @RequestBody CreateRecurringTransactionRequest request,
             JwtAuthenticationToken jwtAuthenticationToken
     ) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return RecurringSummaryResponse.from(recurringTransactionService.create(request.toCommand(userId)));
     }
 
@@ -73,7 +74,7 @@ public class RecurringTransactionController {
     )
     @GetMapping
     public List<RecurringSummaryResponse> getRecurringTransactions(JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return recurringTransactionService.getRecurringTransactionsByUserId(userId).stream()
                 .map(RecurringSummaryResponse::from)
                 .toList();
@@ -99,7 +100,7 @@ public class RecurringTransactionController {
             @Valid @RequestBody PatchRecurringTransactionRequest request,
             JwtAuthenticationToken jwtAuthenticationToken
     ) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return RecurringSummaryResponse.from(recurringTransactionService.updateRecurringTransaction(request.toCommand(userId, id)));
     }
 
@@ -118,7 +119,7 @@ public class RecurringTransactionController {
     public ResponseEntity<Void> deleteRecurringTransaction(
             @PathVariable UUID id,
             JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         recurringTransactionService.deleteRecurringTransactionById(id, userId);
         return ResponseEntity.noContent().build();
     }

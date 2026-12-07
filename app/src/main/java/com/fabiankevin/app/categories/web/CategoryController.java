@@ -13,12 +13,12 @@ import com.fabiankevin.app.models.enums.TransactionType;
 import com.fabiankevin.app.services.commands.CreateCategoryCommand;
 import com.fabiankevin.app.services.queries.PageQuery;
 import com.fabiankevin.app.web.controllers.dtos.PageResponse;
+import com.fabiankevin.app.web.util.JwtTokenUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -37,7 +37,6 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
-@Slf4j
 @RestController
 @RequestMapping(value = "/api/categories", version = "v1")
 public class CategoryController {
@@ -67,7 +66,7 @@ public class CategoryController {
             @RequestParam(defaultValue = "ASC") String direction,
             @RequestParam(required = false) TransactionType type,
             JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         Page<CategorySummary> summaries = categoryService.getCategorySummariesByPageQuery(new PageQuery(page, size, sort, direction), userId, type);
 
         return PageResponse.from(Page.<CategorySummaryResponse>builder()
@@ -95,7 +94,7 @@ public class CategoryController {
     )
     @GetMapping("/{id}")
     public CategorySummaryResponse getCategory(@PathVariable UUID id, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         CategorySummary summary = categoryService.getCategoryById(id, userId);
         return CategorySummaryResponse.from(summary);
     }
@@ -114,7 +113,7 @@ public class CategoryController {
     )
     @PostMapping
     public ResponseEntity<CategoryResponse> createCategory(@Valid @RequestBody CreateCategoryRequest request, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         Category createdCategory = categoryService.createCategory(request.toCommand(userId));
         CategoryResponse response = CategoryResponse.from(createdCategory);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -137,7 +136,7 @@ public class CategoryController {
     )
     @PostMapping("/batch")
     public ResponseEntity<Void> createBatchCategories(@Valid @RequestBody CreateBatchCategoriesRequest request, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         List<CreateCategoryCommand> commands = request.categories().stream()
                 .map(r -> r.toCommand(userId))
                 .toList();
@@ -161,7 +160,7 @@ public class CategoryController {
     )
     @PatchMapping("/{categoryId}")
     public CategorySummaryResponse patchCategory(@PathVariable UUID categoryId, @RequestBody @Valid PatchCategoryRequest request, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         CategorySummary updated = categoryService.patchCategory(request.toCommand(categoryId, userId));
         return CategorySummaryResponse.from(updated);
     }
@@ -179,7 +178,7 @@ public class CategoryController {
     )
     @PostMapping("/{categoryId}/disable")
     public ResponseEntity<Void> disableCategory(@PathVariable UUID categoryId, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         categoryService.disableCategory(categoryId, userId);
         return ResponseEntity.noContent().build();
     }

@@ -11,12 +11,12 @@ import com.fabiankevin.app.accounts.web.dtos.PatchAccountRequest;
 import com.fabiankevin.app.models.Page;
 import com.fabiankevin.app.services.queries.PageQuery;
 import com.fabiankevin.app.web.controllers.dtos.PageResponse;
+import com.fabiankevin.app.web.util.JwtTokenUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -38,7 +38,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-@Slf4j
 @RestController
 @RequestMapping(value = "/api/accounts", version = "v1")
 public class AccountController {
@@ -62,7 +61,7 @@ public class AccountController {
     )
     @GetMapping("/{id}")
     public AccountResponse getAccount(@PathVariable UUID id, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         AccountSummary summary = accountService.getAccountById(id, userId);
         return AccountResponse.from(summary);
     }
@@ -85,7 +84,7 @@ public class AccountController {
             @RequestParam(defaultValue = "ASC") String direction,
             @RequestParam(required = false) String month,
             JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
 
         YearMonth yearMonth = Optional.ofNullable(month)
                 .map(YearMonth::parse)
@@ -121,7 +120,7 @@ public class AccountController {
     )
     @PostMapping
     public ResponseEntity<AccountSummaryResponse> createAccount(@Valid @RequestBody CreateAccountRequest request, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         AccountSummary created = accountService.createAccount(request.toCommand(userId));
         AccountSummaryResponse response = AccountSummaryResponse.from(created);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -144,7 +143,7 @@ public class AccountController {
     )
     @PostMapping("/batch")
     public void createBatchAccounts(@Valid @RequestBody CreateBatchAccountsRequest request, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         List<CreateAccountCommand> commands = request.accounts().stream()
                 .map(r -> r.toCommand(userId))
                 .toList();
@@ -167,7 +166,7 @@ public class AccountController {
     )
     @PatchMapping("/{accountId}")
     public AccountSummaryResponse patchAccount(@PathVariable UUID accountId, @Valid @RequestBody PatchAccountRequest request, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         AccountSummary updated = accountService.patchAccount(request.toCommand(accountId, userId));
         return AccountSummaryResponse.from(updated);
     }
@@ -186,7 +185,7 @@ public class AccountController {
     )
     @PostMapping("/{accountId}/disable")
     public void disableAccount(@PathVariable UUID accountId, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         accountService.disableAccount(accountId, userId);
     }
 }

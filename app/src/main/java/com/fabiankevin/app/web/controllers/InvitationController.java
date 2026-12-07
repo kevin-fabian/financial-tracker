@@ -5,6 +5,7 @@ import com.fabiankevin.app.services.commands.household.invitations.AcceptInvitat
 import com.fabiankevin.app.services.commands.household.invitations.RejectInvitationCommand;
 import com.fabiankevin.app.web.controllers.dtos.SendInvitationRequest;
 import com.fabiankevin.app.web.controllers.dtos.household.InvitationResponse;
+import com.fabiankevin.app.web.util.JwtTokenUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -13,7 +14,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -27,7 +27,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Slf4j
 @RequiredArgsConstructor
 @RestController
 @RequestMapping(value = "/api/households", version = "v1")
@@ -46,7 +45,7 @@ public class InvitationController {
     )
     @GetMapping("/invitations")
     public List<InvitationResponse> getInvitations(JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return invitationService.getInvitationsByUserId(userId).stream()
             .map(InvitationResponse::from)
             .toList();
@@ -75,7 +74,7 @@ public class InvitationController {
         @PathVariable @NotNull @Schema(description = "ID of the household where the invitation is sent") UUID householdId,
         @Valid @RequestBody SendInvitationRequest request,
         JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         InvitationResponse response = InvitationResponse.from(invitationService.sendInvitation(request.toCommand(userId, householdId)));
         return ResponseEntity.ok(response);
     }
@@ -96,7 +95,7 @@ public class InvitationController {
     public ResponseEntity<InvitationResponse> acceptInvitation(
         @PathVariable @NotNull @Schema(description = "ID of the invitation to accept") UUID invitationId,
         JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         InvitationResponse response = InvitationResponse.from(invitationService.acceptInvitation(new AcceptInvitationCommand(invitationId, userId)));
         return ResponseEntity.ok(response);
     }
@@ -119,7 +118,7 @@ public class InvitationController {
     public ResponseEntity<InvitationResponse> rejectInvitation(
         @PathVariable @NotNull @Schema(description = "ID of the invitation to reject") UUID invitationId,
         JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         InvitationResponse response = InvitationResponse.from(invitationService.rejectInvitation(new RejectInvitationCommand(invitationId, userId)));
         return ResponseEntity.ok(response);
     }

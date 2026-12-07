@@ -6,6 +6,7 @@ import com.fabiankevin.app.sync_devices.domain.services.queries.SyncCursorQuery;
 import com.fabiankevin.app.sync_devices.web.dtos.LatestCursorResponse;
 import com.fabiankevin.app.sync_devices.web.dtos.SyncPullChangesRequest;
 import com.fabiankevin.app.sync_devices.web.dtos.SyncPullChangesResponse;
+import com.fabiankevin.app.web.util.JwtTokenUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;

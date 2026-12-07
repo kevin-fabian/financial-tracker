@@ -5,6 +5,7 @@ import com.fabiankevin.app.sync_devices.domain.services.SyncDeviceService;
 import com.fabiankevin.app.sync_devices.web.dtos.SyncDeviceResponse;
 import com.fabiankevin.app.web.controllers.dtos.CreateSyncDeviceRequest;
 import com.fabiankevin.app.web.controllers.dtos.PatchSyncDeviceRequest;
+import com.fabiankevin.app.web.util.JwtTokenUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;

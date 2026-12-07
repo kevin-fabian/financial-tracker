@@ -6,6 +6,7 @@ import com.fabiankevin.app.services.HouseholdService;
 import com.fabiankevin.app.web.controllers.dtos.household.HouseholdResponse;
 import com.fabiankevin.app.web.controllers.dtos.household.OrganizeHouseholdRequest;
 import com.fabiankevin.app.web.controllers.dtos.household.PatchHouseholdRequest;
+import com.fabiankevin.app.web.util.JwtTokenUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -14,7 +15,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -32,7 +32,6 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
-@Slf4j
 @RequiredArgsConstructor
 @RestController
 @RequestMapping(value = "/api/households", version = "v1")
@@ -55,7 +54,7 @@ public class HouseholdController {
     public ResponseEntity<HouseholdResponse> organizeHousehold(
         @Valid @RequestBody OrganizeHouseholdRequest request,
         JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         HouseholdSummary created = householdService.organize(request.toCommand(userId));
         HouseholdResponse response = HouseholdResponse.from(created);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -77,7 +76,7 @@ public class HouseholdController {
     )
     @GetMapping
     public List<HouseholdResponse> getHouseholds(JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return householdService.retrieveByUserId(userId).stream()
             .map(HouseholdResponse::from)
             .toList();
@@ -102,7 +101,7 @@ public class HouseholdController {
         @PathVariable @NotNull @Schema(description = "ID of the household to update") UUID householdId,
         @RequestBody PatchHouseholdRequest request,
         JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         Household updated = householdService.patchHousehold(request.toCommand(householdId, userId));
         return HouseholdResponse.from(updated);
     }
@@ -123,7 +122,7 @@ public class HouseholdController {
     public ResponseEntity<Void> disbandHousehold(
         @PathVariable @NotNull @Schema(description = "ID of the household to delete") UUID householdId,
         JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         householdService.disbandHousehold(householdId, userId);
         return ResponseEntity.noContent().build();
     }
@@ -146,7 +145,7 @@ public class HouseholdController {
         @PathVariable @NotNull @Schema(description = "ID of the household") UUID householdId,
         @PathVariable @NotNull @Schema(description = "ID of the member to remove") UUID householdMemberId,
         JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         householdService.removeMember(householdId, householdMemberId, userId);
         return ResponseEntity.noContent().build();
     }

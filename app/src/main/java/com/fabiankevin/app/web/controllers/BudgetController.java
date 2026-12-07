@@ -5,13 +5,13 @@ import com.fabiankevin.app.services.BudgetService;
 import com.fabiankevin.app.web.controllers.dtos.budgets.BudgetSummaryResponse;
 import com.fabiankevin.app.web.controllers.dtos.budgets.CreateBudgetRequest;
 import com.fabiankevin.app.web.controllers.dtos.budgets.PatchBudgetRequest;
+import com.fabiankevin.app.web.util.JwtTokenUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -30,7 +30,6 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
-@Slf4j
 @RestController
 @RequestMapping(value = "/api/budgets", version = "v1")
 public class BudgetController {
@@ -58,7 +57,7 @@ public class BudgetController {
     public ResponseEntity<BudgetSummaryResponse> createBudget(
             @Valid @RequestBody CreateBudgetRequest request,
             JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         BudgetSummary created = budgetService.createBudget(request.toCommand(userId));
         BudgetSummaryResponse response = BudgetSummaryResponse.from(created);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -87,7 +86,7 @@ public class BudgetController {
             @PathVariable UUID id,
             @RequestBody PatchBudgetRequest request,
             JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         BudgetSummary updated = budgetService.patchBudget(request.toCommand(id, userId));
         return BudgetSummaryResponse.from(updated);
     }
@@ -107,7 +106,7 @@ public class BudgetController {
     public ResponseEntity<Void> deleteBudget(
             @PathVariable UUID id,
             JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         budgetService.deleteBudgetById(id, userId);
         return ResponseEntity.noContent().build();
     }
@@ -124,7 +123,7 @@ public class BudgetController {
     )
     @GetMapping
     public List<BudgetSummaryResponse> getBudgets(JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         List<BudgetSummary> summaries = budgetService.getBudgetsByUserId(userId);
         return summaries.stream().map(BudgetSummaryResponse::from).toList();
     }

@@ -6,13 +6,13 @@ import com.fabiankevin.app.web.controllers.dtos.DailyStatsPoint;
 import com.fabiankevin.app.web.controllers.dtos.DailyStatsResponse;
 import com.fabiankevin.app.web.controllers.dtos.StatsQuery;
 import com.fabiankevin.app.web.controllers.dtos.StatsResponse;
+import com.fabiankevin.app.web.util.JwtTokenUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,7 +24,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-@Slf4j
 @RequiredArgsConstructor
 @RestController
 @RequestMapping(value = "/api/stats", version = "v1")
@@ -48,7 +47,7 @@ public class StatsController {
             @RequestParam(required = false) UUID accountId,
             @RequestParam(required = false) UUID categoryId,
             JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         StatsQuery query = StatsQuery.builder()
                 .fromDate(from)
                 .toDate(to)
@@ -81,7 +80,7 @@ public class StatsController {
             @Parameter(description = "End date for filtering daily statistics (inclusive, yyyy-MM-dd)", example = "2026-01-31")
             @RequestParam(required = false) LocalDate to,
             JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         List<DailyStatsPoint> dailyStats = statsService.getDailyStatsByDayOfMonth(userId, from, to);
         return new DailyStatsResponse(dailyStats);
     }

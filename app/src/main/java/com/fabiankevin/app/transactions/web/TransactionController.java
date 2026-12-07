@@ -12,12 +12,12 @@ import com.fabiankevin.app.transactions.web.dtos.TransactionResponse;
 import com.fabiankevin.app.web.controllers.dtos.PageResponse;
 import com.fabiankevin.app.web.controllers.dtos.SummaryRequest;
 import com.fabiankevin.app.web.controllers.dtos.SummarySeriesResponse;
+import com.fabiankevin.app.web.util.JwtTokenUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -40,7 +40,6 @@ import java.net.URI;
 import java.util.Set;
 import java.util.UUID;
 
-@Slf4j
 @RestController
 @RequestMapping(value = "/api/transactions", version = "v1")
 public class TransactionController {
@@ -64,7 +63,7 @@ public class TransactionController {
     )
     @PostMapping
     public ResponseEntity<TransactionResponse> createTransaction(@Valid @RequestBody CreateTransactionRequest request, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         Transaction created = transactionService.addTransaction(request.toCommand(userId));
         TransactionResponse response = TransactionResponse.from(created);
 
@@ -88,7 +87,7 @@ public class TransactionController {
     )
     @PostMapping("/batch")
     public ResponseEntity<Void> createBatchTransactions(@Valid @RequestBody CreateBatchTransactionsRequest request, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         transactionService.addTransactions(request.toCommands(userId));
         return ResponseEntity.ok().build();
     }
@@ -107,7 +106,7 @@ public class TransactionController {
     )
     @GetMapping("/summary")
     public SummarySeriesResponse getSummary(@ModelAttribute SummaryRequest request, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return SummarySeriesResponse.from(transactionService.getSummary(request.toCommand(Set.of(userId))));
     }
 
@@ -131,7 +130,7 @@ public class TransactionController {
             @RequestParam(defaultValue = "DESC") String direction,
             @RequestParam(required = false) TransactionType type,
             JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         Page<Transaction> transactions = transactionService.getTransactionsByPageQuery(new PageQuery(page, size, sort, direction), userId, type);
 
         return PageResponse.from(Page.<TransactionResponse>builder()
@@ -161,7 +160,7 @@ public class TransactionController {
     )
     @PatchMapping("/{transactionId}")
     public TransactionResponse patchTransaction(@PathVariable UUID transactionId, @RequestBody PatchTransactionRequest request, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         Transaction updated = transactionService.patchTransaction(request.toCommand(transactionId, userId));
         return TransactionResponse.from(updated);
     }
@@ -180,7 +179,7 @@ public class TransactionController {
     )
     @GetMapping("/{transactionId}")
     public TransactionResponse getTransactionById(@PathVariable UUID transactionId, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return transactionService.getTransactionById(transactionId, userId);
     }
 
@@ -198,7 +197,7 @@ public class TransactionController {
     )
     @DeleteMapping("/{transactionId}")
     public void deleteTransaction(@PathVariable UUID transactionId, JwtAuthenticationToken jwtAuthenticationToken) {
-        UUID userId = UUID.fromString(jwtAuthenticationToken.getToken().getSubject());
+        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         transactionService.deleteTransaction(transactionId, userId);
     }
 }
