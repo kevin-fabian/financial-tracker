@@ -139,13 +139,14 @@ public class DefaultRecurringTransactionService implements RecurringTransactionS
 
     @Transactional
     @Override
-    public void deleteRecurringTransactionById(UUID id, UUID userId) {
+    public RecurringTransaction deleteRecurringTransactionById(UUID id, UUID userId) {
         RecurringTransaction existing = recurringTransactionRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Recurring transaction not found"));
 
         householdService.validateHouseholdAccess(userId, existing.account().user().id());
 
         recurringTransactionRepository.deleteByIdAndUserId(id, userId);
+        return existing;
     }
 
     @Transactional

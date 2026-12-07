@@ -1,6 +1,7 @@
 package com.fabiankevin.app.services;
 
 import com.fabiankevin.app.models.enums.EntityType;
+import com.fabiankevin.app.models.recurring_transactions.RecurringTransaction;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionSummary;
 import com.fabiankevin.app.services.recurring_transactions.commands.CreateRecurringTransactionCommand;
 import com.fabiankevin.app.services.recurring_transactions.commands.UpdateRecurringTransactionCommand;
@@ -13,7 +14,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -67,19 +67,16 @@ public class SyncChangeAwareRecurringTransactionService implements RecurringTran
 
     @Override
     @Transactional
-    public void deleteRecurringTransactionById(final UUID id, final UUID userId) {
-        final List<RecurringTransactionSummary> all = delegate.getRecurringTransactionsByUserId(userId);
-        final Optional<RecurringTransactionSummary> existing = all.stream()
-                .filter(rt -> rt.recurringTransaction().id().equals(id))
-                .findFirst();
-        delegate.deleteRecurringTransactionById(id, userId);
-        existing.ifPresent(rt -> syncChangeService.create(CreateSyncChangeCommand.builder()
+    public RecurringTransaction deleteRecurringTransactionById(final UUID id, final UUID userId) {
+        final RecurringTransaction deletedRecurringTransaction = delegate.deleteRecurringTransactionById(id, userId);
+        syncChangeService.create(CreateSyncChangeCommand.builder()
                 .userId(userId)
                 .entityType(EntityType.RECURRING_TRANSACTIONS)
                 .entityId(id)
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(rt.recurringTransaction()))
-                .build()));
+                .payload(jsonMapper.writeValueAsString(deletedRecurringTransaction))
+                .build());
+        return deletedRecurringTransaction;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.fabiankevin.app.services;
 
+import com.fabiankevin.app.models.recurring_transactions.RecurringTransaction;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionSummary;
 import com.fabiankevin.app.services.recurring_transactions.commands.CreateRecurringTransactionCommand;
 import com.fabiankevin.app.services.recurring_transactions.commands.UpdateRecurringTransactionCommand;
@@ -14,7 +15,7 @@ public interface RecurringTransactionService {
 
     List<RecurringTransactionSummary> getRecurringTransactionsByUserId(UUID userId);
 
-    void deleteRecurringTransactionById(UUID id, UUID userId);
+    RecurringTransaction deleteRecurringTransactionById(UUID id, UUID userId);
 
     RecurringTransactionSummary updateRecurringTransaction(UpdateRecurringTransactionCommand command);
 

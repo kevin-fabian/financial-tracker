@@ -41,7 +41,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -664,8 +665,9 @@ class DefaultRecurringTransactionServiceTest {
             when(recurringTransactionRepository.findById(recurringId))
                     .thenReturn(Optional.of(existing));
 
-            service.deleteRecurringTransactionById(recurringId, userId);
+            RecurringTransaction result = service.deleteRecurringTransactionById(recurringId, userId);
 
+            assertThat(result).isSameAs(existing);
             verify(recurringTransactionRepository, times(1)).findById(recurringId);
             verify(householdService, times(1)).validateHouseholdAccess(userId, account.user().id());
             verify(recurringTransactionRepository, times(1)).deleteByIdAndUserId(recurringId, userId);

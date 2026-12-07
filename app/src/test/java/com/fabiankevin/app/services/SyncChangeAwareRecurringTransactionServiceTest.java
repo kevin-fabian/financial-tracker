@@ -448,7 +448,7 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .build();
 
-            RecurringTransaction rt = RecurringTransaction.builder()
+            RecurringTransaction recurringTransaction = RecurringTransaction.builder()
                     .id(id)
                     .updatedById(userId)
                     .addedById(userId)
@@ -465,17 +465,13 @@ class SyncChangeAwareRecurringTransactionServiceTest {
                     .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .build();
 
-            RecurringTransactionSummary existing = RecurringTransactionSummary.builder()
-                    .recurringTransaction(rt)
-                    .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
-                    .build();
+            when(delegate.deleteRecurringTransactionById(id, userId)).thenReturn(recurringTransaction);
 
-            when(delegate.getRecurringTransactionsByUserId(userId)).thenReturn(List.of(existing));
+            RecurringTransaction result = service.deleteRecurringTransactionById(id, userId);
 
-            service.deleteRecurringTransactionById(id, userId);
-
-            verify(delegate, times(1)).getRecurringTransactionsByUserId(userId);
+            assertThat(result).isSameAs(recurringTransaction);
             verify(delegate, times(1)).deleteRecurringTransactionById(id, userId);
+            verify(delegate, never()).getRecurringTransactionsByUserId(any());
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
             CreateSyncChangeCommand change = captor.getValue();

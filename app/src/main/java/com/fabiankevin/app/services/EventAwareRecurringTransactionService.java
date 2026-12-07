@@ -3,6 +3,7 @@ package com.fabiankevin.app.services;
 import com.fabiankevin.app.events.EventPublisher;
 import com.fabiankevin.app.events.dtos.RecurringTransactionEventPayload;
 import com.fabiankevin.app.models.enums.EventAction;
+import com.fabiankevin.app.models.recurring_transactions.RecurringTransaction;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionSummary;
 import com.fabiankevin.app.persistence.HouseholdRepository;
 import com.fabiankevin.app.services.recurring_transactions.commands.CreateRecurringTransactionCommand;
@@ -50,12 +51,10 @@ public class EventAwareRecurringTransactionService implements RecurringTransacti
 
     @Override
     @Transactional
-    public void deleteRecurringTransactionById(UUID id, UUID userId) {
-        RecurringTransactionSummary existing = findRecurringTransaction(id, userId);
-        delegate.deleteRecurringTransactionById(id, userId);
-        if (existing != null) {
-            publishEvent(existing, EventAction.RECURRING_TRANSACTION_DELETED, userId);
-        }
+    public RecurringTransaction deleteRecurringTransactionById(UUID id, UUID userId) {
+        RecurringTransaction deletedRecurringTransaction = delegate.deleteRecurringTransactionById(id, userId);
+        publishRecurringTransactionEvent(deletedRecurringTransaction, userId);
+        return deletedRecurringTransaction;
     }
 
     @Override
@@ -71,19 +70,22 @@ public class EventAwareRecurringTransactionService implements RecurringTransacti
         delegate.processDueRecurringTransactions();
     }
 
-    private RecurringTransactionSummary findRecurringTransaction(UUID id, UUID userId) {
-        return delegate.getRecurringTransactionsByUserId(userId).stream()
-                .filter(rt -> rt.recurringTransaction().id().equals(id))
-                .findFirst()
-                .orElse(null);
-    }
-
     private void publishEvent(RecurringTransactionSummary summary, EventAction action, UUID userId) {
         householdRepository.findByUserId(userId).ifPresent(household ->
                 recurringTransactionEventPublisher.publish(household.id(), new RecurringTransactionEventPayload(
                         action,
                         userId.toString(),
                         summary
+                ))
+        );
+    }
+
+    private void publishRecurringTransactionEvent(RecurringTransaction recurringTransaction, UUID userId) {
+        householdRepository.findByUserId(userId).ifPresent(household ->
+                recurringTransactionEventPublisher.publish(household.id(), new RecurringTransactionEventPayload(
+                        EventAction.RECURRING_TRANSACTION_DELETED,
+                        userId.toString(),
+                        RecurringTransactionSummary.builder().recurringTransaction(recurringTransaction).build()
                 ))
         );
     }

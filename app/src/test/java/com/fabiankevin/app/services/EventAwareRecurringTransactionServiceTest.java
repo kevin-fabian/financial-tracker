@@ -249,21 +249,23 @@ class EventAwareRecurringTransactionServiceTest {
             UUID categoryId = UUID.randomUUID();
 
             RecurringTransactionSummary existing = makeRecurringSummary(userId, id, accountId, categoryId);
+            RecurringTransaction deletedRecurringTransaction = existing.recurringTransaction();
             Household household = makeHousehold(userId);
 
-            when(delegate.getRecurringTransactionsByUserId(userId)).thenReturn(List.of(existing));
+            when(delegate.deleteRecurringTransactionById(id, userId)).thenReturn(deletedRecurringTransaction);
             when(householdRepository.findByUserId(userId)).thenReturn(java.util.Optional.of(household));
 
-            service.deleteRecurringTransactionById(id, userId);
+            RecurringTransaction result = service.deleteRecurringTransactionById(id, userId);
 
-            verify(delegate, times(1)).getRecurringTransactionsByUserId(userId);
+            assertThat(result).isSameAs(deletedRecurringTransaction);
             verify(delegate, times(1)).deleteRecurringTransactionById(id, userId);
+            verify(delegate, never()).getRecurringTransactionsByUserId(any());
             ArgumentCaptor<RecurringTransactionEventPayload> captor = ArgumentCaptor.forClass(RecurringTransactionEventPayload.class);
             verify(recurringTransactionEventPublisher, times(1)).publish(any(UUID.class), captor.capture());
             RecurringTransactionEventPayload payload = captor.getValue();
             assertThat(payload.action()).isEqualTo(EventAction.RECURRING_TRANSACTION_DELETED);
             assertThat(payload.userId()).isEqualTo(userId.toString());
-            assertThat(payload.payload()).isSameAs(existing);
+            assertThat(payload.payload().recurringTransaction()).isEqualTo(deletedRecurringTransaction);
         }
 
         @Test
@@ -274,14 +276,16 @@ class EventAwareRecurringTransactionServiceTest {
             UUID categoryId = UUID.randomUUID();
 
             RecurringTransactionSummary existing = makeRecurringSummary(userId, id, accountId, categoryId);
+            RecurringTransaction deletedRecurringTransaction = existing.recurringTransaction();
 
-            when(delegate.getRecurringTransactionsByUserId(userId)).thenReturn(List.of(existing));
+            when(delegate.deleteRecurringTransactionById(id, userId)).thenReturn(deletedRecurringTransaction);
             when(householdRepository.findByUserId(userId)).thenReturn(java.util.Optional.empty());
 
-            service.deleteRecurringTransactionById(id, userId);
+            RecurringTransaction result = service.deleteRecurringTransactionById(id, userId);
 
-            verify(delegate, times(1)).getRecurringTransactionsByUserId(userId);
+            assertThat(result).isSameAs(deletedRecurringTransaction);
             verify(delegate, times(1)).deleteRecurringTransactionById(id, userId);
+            verify(delegate, never()).getRecurringTransactionsByUserId(any());
             verify(recurringTransactionEventPublisher, never()).publish(any(), any());
         }
     }
