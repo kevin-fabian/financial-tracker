@@ -86,7 +86,7 @@ public class DefaultHouseholdService implements HouseholdService {
         return toSummaryWithUsers(saved);
     }
 
-    @CacheEvict(value = "households", key = "#requestingUserId")
+    @CacheEvict(value = "households", allEntries = true)
     @Transactional
     @Override
     public void removeMember(UUID householdId, UUID householdMemberId, UUID requestingUserId) {
