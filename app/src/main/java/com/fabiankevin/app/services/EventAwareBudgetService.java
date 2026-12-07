@@ -2,6 +2,7 @@ package com.fabiankevin.app.services;
 
 import com.fabiankevin.app.events.EventPublisher;
 import com.fabiankevin.app.events.dtos.BudgetEventPayload;
+import com.fabiankevin.app.models.budgets.Budget;
 import com.fabiankevin.app.models.budgets.BudgetSummary;
 import com.fabiankevin.app.models.enums.EventAction;
 import com.fabiankevin.app.persistence.HouseholdRepository;
@@ -58,10 +59,10 @@ public class EventAwareBudgetService implements BudgetService {
 
     @Override
     @Transactional
-    public void deleteBudgetById(UUID id, UUID userId) {
-        BudgetSummary existing = delegate.getBudgetSummaryByIdAndUserId(id, userId);
-        delegate.deleteBudgetById(id, userId);
-        publishEvent(existing, EventAction.BUDGET_DELETED, userId);
+    public Budget deleteBudgetById(UUID id, UUID userId) {
+        Budget deletedBudget = delegate.deleteBudgetById(id, userId);
+        publishBudgetEvent(deletedBudget, userId);
+        return deletedBudget;
     }
 
     @Override
@@ -75,6 +76,16 @@ public class EventAwareBudgetService implements BudgetService {
                         action,
                         userId.toString(),
                         summary
+                ))
+        );
+    }
+
+    private void publishBudgetEvent(Budget budget, UUID userId) {
+        householdRepository.findByUserId(userId).ifPresent(household ->
+                budgetEventPublisher.publish(household.id(), new BudgetEventPayload(
+                        EventAction.BUDGET_DELETED,
+                        userId.toString(),
+                        BudgetSummary.builder().budget(budget).build()
                 ))
         );
     }

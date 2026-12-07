@@ -562,8 +562,9 @@ class DefaultBudgetServiceTest {
             when(budgetRepository.findById(id)).thenReturn(Optional.of(existing));
             doNothing().when(householdService).validateHouseholdAccess(userId, budgetOwnerUserId);
 
-            budgetService.deleteBudgetById(id, userId);
+            Budget result = budgetService.deleteBudgetById(id, userId);
 
+            assertThat(result).isSameAs(existing);
             verify(budgetRepository, times(1)).findById(id);
             verify(householdService, times(1)).validateHouseholdAccess(userId, budgetOwnerUserId);
             verify(budgetRepository, times(1)).deleteById(id);

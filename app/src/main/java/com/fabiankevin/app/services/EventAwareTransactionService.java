@@ -80,8 +80,10 @@ public class EventAwareTransactionService implements TransactionService {
 
     @Override
     @Transactional
-    public void deleteTransaction(final UUID transactionId, final UUID userId) {
-        delegate.deleteTransaction(transactionId, userId);
+    public Transaction deleteTransaction(final UUID transactionId, final UUID userId) {
+        final Transaction result = delegate.deleteTransaction(transactionId, userId);
+        publishEvent(result, EventAction.TRANSACTION_DELETED, userId);
+        return result;
     }
 
     private void publishEvent(Transaction transaction, EventAction action, UUID userId) {

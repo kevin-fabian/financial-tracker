@@ -149,13 +149,14 @@ public class DefaultBudgetService implements BudgetService {
 
     @Transactional
     @Override
-    public void deleteBudgetById(UUID id, UUID userId) {
+    public Budget deleteBudgetById(UUID id, UUID userId) {
         Budget existing = budgetRepository.findById(id)
                 .orElseThrow(BudgetNotFoundException::new);
 
         householdService.validateHouseholdAccess(userId, existing.user().id());
 
         budgetRepository.deleteById(id);
+        return existing;
     }
 
     @Override

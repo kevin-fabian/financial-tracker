@@ -217,13 +217,44 @@ class EventAwareTransactionServiceTest {
     class DeleteTransaction {
 
         @Test
-        void givenExistingTransaction_shouldDelegateOnly() {
+        void givenExistingTransaction_shouldDelegateAndPublishDeletedEvent() {
             UUID transactionId = UUID.randomUUID();
             UUID userId = UUID.randomUUID();
+            UUID accountId = UUID.randomUUID();
+            UUID categoryId = UUID.randomUUID();
 
-            service.deleteTransaction(transactionId, userId);
+            Transaction expected = makeTransaction(userId, transactionId, accountId, categoryId);
+            Household household = makeHousehold(userId);
 
-            verify(delegate, times(1)).deleteTransaction(transactionId, userId);
+            when(delegate.deleteTransaction(transactionId, userId)).thenReturn(expected);
+            when(householdRepository.findByUserId(userId)).thenReturn(java.util.Optional.of(household));
+
+            Transaction result = service.deleteTransaction(transactionId, userId);
+
+            assertThat(result).isSameAs(expected);
+            ArgumentCaptor<TransactionEventPayload> captor = ArgumentCaptor.forClass(TransactionEventPayload.class);
+            verify(transactionEventPublisher, times(1)).publish(any(UUID.class), captor.capture());
+            TransactionEventPayload payload = captor.getValue();
+            assertThat(payload.action()).isEqualTo(EventAction.TRANSACTION_DELETED);
+            assertThat(payload.userId()).isEqualTo(userId.toString());
+            assertThat(payload.data()).isSameAs(expected);
+        }
+
+        @Test
+        void givenDeleteTransactionWithNoHousehold_shouldDelegateWithoutPublishingEvent() {
+            UUID transactionId = UUID.randomUUID();
+            UUID userId = UUID.randomUUID();
+            UUID accountId = UUID.randomUUID();
+            UUID categoryId = UUID.randomUUID();
+
+            Transaction expected = makeTransaction(userId, transactionId, accountId, categoryId);
+
+            when(delegate.deleteTransaction(transactionId, userId)).thenReturn(expected);
+            when(householdRepository.findByUserId(userId)).thenReturn(java.util.Optional.empty());
+
+            Transaction result = service.deleteTransaction(transactionId, userId);
+
+            assertThat(result).isSameAs(expected);
             verify(transactionEventPublisher, never()).publish(any(), any());
         }
     }

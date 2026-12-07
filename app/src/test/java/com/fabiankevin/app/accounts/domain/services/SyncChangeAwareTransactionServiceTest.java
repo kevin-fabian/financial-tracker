@@ -386,14 +386,61 @@ class SyncChangeAwareTransactionServiceTest {
         }
 
         @Test
-        void deleteTransaction_shouldDelegateWithoutRegisteringChange() {
+        void deleteTransaction_shouldDelegateAndRegisterDeleteChange() {
             UUID transactionId = UUID.randomUUID();
             UUID userId = UUID.randomUUID();
+            UUID accountId = UUID.randomUUID();
+            UUID categoryId = UUID.randomUUID();
 
-            service.deleteTransaction(transactionId, userId);
+            Account account = Account.builder()
+                    .id(accountId)
+                    .name("Cash")
+                    .currency(java.util.Currency.getInstance("USD"))
+                    .type(AccountType.CASH)
+                    .active(true)
+                    .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+                    .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
+                    .user(User.builder().id(userId).firstName("John").lastName("Doe").build())
+                    .build();
 
-            verify(delegate, times(1)).deleteTransaction(transactionId, userId);
-            verify(syncChangeService, never()).create(any());
+            Category category = Category.builder()
+                    .id(categoryId)
+                    .name("Food")
+                    .type(TransactionType.EXPENSE)
+                    .active(true)
+                    .system(false)
+                    .userId(userId)
+                    .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+                    .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
+                    .build();
+
+            Transaction transaction = Transaction.builder()
+                    .id(transactionId)
+                    .account(account)
+                    .type(TransactionType.EXPENSE)
+                    .category(category)
+                    .amount(100.0)
+                    .description("Test transaction")
+                    .transactionDate(LocalDate.of(2025, 6, 1))
+                    .createdAt(Instant.parse("2025-06-01T12:00:00Z"))
+                    .updatedAt(Instant.parse("2025-06-01T12:00:00Z"))
+                    .addedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
+                    .updatedBy(User.builder().id(userId).firstName("John").lastName("Doe").build())
+                    .build();
+
+            when(delegate.deleteTransaction(transactionId, userId)).thenReturn(transaction);
+
+            Transaction result = service.deleteTransaction(transactionId, userId);
+
+            assertThat(result).isSameAs(transaction);
+            ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
+            verify(syncChangeService, times(1)).create(captor.capture());
+            CreateSyncChangeCommand change = captor.getValue();
+            assertThat(change.userId()).isEqualTo(transaction.account().user().id());
+            assertThat(change.entityType()).isEqualTo(EntityType.TRANSACTIONS);
+            assertThat(change.entityId()).isEqualTo(transactionId);
+            assertThat(change.operation()).isEqualTo(SyncChangeOperationType.DELETE);
+            assertThat(change.payload()).isNotNull();
         }
 
         @Test

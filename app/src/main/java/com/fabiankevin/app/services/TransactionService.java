@@ -21,6 +21,6 @@ public interface TransactionService {
 
     Page<Transaction> getTransactionsByPageQuery(PageQuery query, UUID userId, TransactionType type);
     Transaction patchTransaction(PatchTransactionCommand command);
-    void deleteTransaction(UUID transactionId, UUID userId);
+    Transaction deleteTransaction(UUID transactionId, UUID userId);
     TransactionResponse getTransactionById(UUID id, UUID userId);
 }

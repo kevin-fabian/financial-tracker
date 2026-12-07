@@ -1,5 +1,6 @@
 package com.fabiankevin.app.services;
 
+import com.fabiankevin.app.models.budgets.Budget;
 import com.fabiankevin.app.models.budgets.BudgetSummary;
 import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.services.commands.budgets.CreateBudgetCommand;
@@ -69,16 +70,16 @@ public class SyncChangeAwareBudgetService implements BudgetService {
 
     @Override
     @Transactional
-    public void deleteBudgetById(final UUID id, final UUID userId) {
-        final BudgetSummary existing = delegate.getBudgetSummaryByIdAndUserId(id, userId);
-        delegate.deleteBudgetById(id, userId);
+    public Budget deleteBudgetById(final UUID id, final UUID userId) {
+        final Budget deletedBudget = delegate.deleteBudgetById(id, userId);
         syncChangeService.create(CreateSyncChangeCommand.builder()
                 .userId(userId)
                 .entityType(EntityType.BUDGETS)
                 .entityId(id)
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(existing.toModel()))
+                .payload(jsonMapper.writeValueAsString(deletedBudget))
                 .build());
+        return deletedBudget;
     }
 
     @Override

@@ -72,7 +72,7 @@ public class DefaultTransactionService implements TransactionService {
 
     @Transactional
     @Override
-    public void deleteTransaction(UUID transactionId, UUID userId) {
+    public Transaction deleteTransaction(UUID transactionId, UUID userId) {
         Transaction existing = transactionRepository.findById(transactionId)
                 .orElseThrow(TransactionNotFoundException::new);
 
@@ -82,6 +82,7 @@ public class DefaultTransactionService implements TransactionService {
         }
 
         transactionRepository.deleteById(transactionId);
+        return existing;
     }
 
     @Transactional

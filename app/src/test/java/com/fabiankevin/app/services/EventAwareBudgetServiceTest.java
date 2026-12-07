@@ -204,21 +204,23 @@ class EventAwareBudgetServiceTest {
             UUID categoryId = UUID.randomUUID();
 
             BudgetSummary existing = makeBudgetSummary(userId, id, categoryId);
+            Budget deletedBudget = existing.budget();
             Household household = makeHousehold(userId);
 
-            when(delegate.getBudgetSummaryByIdAndUserId(id, userId)).thenReturn(existing);
+            when(delegate.deleteBudgetById(id, userId)).thenReturn(deletedBudget);
             when(householdRepository.findByUserId(userId)).thenReturn(java.util.Optional.of(household));
 
-            service.deleteBudgetById(id, userId);
+            Budget result = service.deleteBudgetById(id, userId);
 
-            verify(delegate, times(1)).getBudgetSummaryByIdAndUserId(id, userId);
+            assertThat(result).isSameAs(deletedBudget);
             verify(delegate, times(1)).deleteBudgetById(id, userId);
+            verify(delegate, never()).getBudgetSummaryByIdAndUserId(any(), any());
             ArgumentCaptor<BudgetEventPayload> captor = ArgumentCaptor.forClass(BudgetEventPayload.class);
             verify(budgetEventPublisher, times(1)).publish(any(UUID.class), captor.capture());
             BudgetEventPayload payload = captor.getValue();
             assertThat(payload.action()).isEqualTo(EventAction.BUDGET_DELETED);
             assertThat(payload.userId()).isEqualTo(userId.toString());
-            assertThat(payload.payload()).isSameAs(existing);
+            assertThat(payload.payload().budget()).isEqualTo(deletedBudget);
         }
 
         @Test
@@ -228,14 +230,16 @@ class EventAwareBudgetServiceTest {
             UUID categoryId = UUID.randomUUID();
 
             BudgetSummary existing = makeBudgetSummary(userId, id, categoryId);
+            Budget deletedBudget = existing.budget();
 
-            when(delegate.getBudgetSummaryByIdAndUserId(id, userId)).thenReturn(existing);
+            when(delegate.deleteBudgetById(id, userId)).thenReturn(deletedBudget);
             when(householdRepository.findByUserId(userId)).thenReturn(java.util.Optional.empty());
 
-            service.deleteBudgetById(id, userId);
+            Budget result = service.deleteBudgetById(id, userId);
 
-            verify(delegate, times(1)).getBudgetSummaryByIdAndUserId(id, userId);
+            assertThat(result).isSameAs(deletedBudget);
             verify(delegate, times(1)).deleteBudgetById(id, userId);
+            verify(delegate, never()).getBudgetSummaryByIdAndUserId(any(), any());
             verify(budgetEventPublisher, never()).publish(any(), any());
         }
     }

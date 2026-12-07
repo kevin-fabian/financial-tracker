@@ -84,8 +84,17 @@ public class SyncChangeAwareTransactionService implements TransactionService {
     }
 
     @Override
-    public void deleteTransaction(final UUID transactionId, final UUID userId) {
-        delegate.deleteTransaction(transactionId, userId);
+    public Transaction deleteTransaction(final UUID transactionId, final UUID userId) {
+        final Transaction result = delegate.deleteTransaction(transactionId, userId);
+        final UUID userIdFromAccount = result.account().user().id();
+        syncChangeService.create(CreateSyncChangeCommand.builder()
+                .userId(userIdFromAccount)
+                .entityType(EntityType.TRANSACTIONS)
+                .entityId(result.id())
+                .operation(SyncChangeOperationType.DELETE)
+                .payload(jsonMapper.writeValueAsString(result))
+                .build());
+        return result;
     }
 
     @Override

@@ -380,18 +380,13 @@ class SyncChangeAwareBudgetServiceTest {
                     .updatedAt(Instant.parse("2025-01-01T00:00:00Z"))
                     .build();
 
-            BudgetSummary existing = BudgetSummary.builder()
-                    .budget(budget)
-                    .spent(100.0)
-                    .spentPercentage(2.0)
-                    .build();
+            when(delegate.deleteBudgetById(id, userId)).thenReturn(budget);
 
-            when(delegate.getBudgetSummaryByIdAndUserId(id, userId)).thenReturn(existing);
+            Budget result = service.deleteBudgetById(id, userId);
 
-            service.deleteBudgetById(id, userId);
-
-            verify(delegate, times(1)).getBudgetSummaryByIdAndUserId(id, userId);
+            assertThat(result).isSameAs(budget);
             verify(delegate, times(1)).deleteBudgetById(id, userId);
+            verify(delegate, never()).getBudgetSummaryByIdAndUserId(any(), any());
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
             CreateSyncChangeCommand change = captor.getValue();
@@ -400,7 +395,7 @@ class SyncChangeAwareBudgetServiceTest {
             assertThat(change.entityId()).isEqualTo(id);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.DELETE);
             Budget capturedBudget = jsonMapper.readValue(change.payload(), Budget.class);
-            assertThat(capturedBudget).isEqualTo(existing.budget());
+            assertThat(capturedBudget).isEqualTo(budget);
         }
 
         @Test
