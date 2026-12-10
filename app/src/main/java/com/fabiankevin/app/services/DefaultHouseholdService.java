@@ -24,7 +24,6 @@ import com.fabiankevin.app.services.commands.household.PatchHouseholdCommand;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
@@ -49,6 +48,7 @@ public class DefaultHouseholdService implements HouseholdService {
     private static final String DEFAULT_HOUSEHOLD_NAME = "New Household";
     private static final int MAX_HOUSEHOLD_NAME_LENGTH = 100;
 
+    @CacheEvict(value = "households", allEntries = true)
     @Transactional
     @Override
     public HouseholdSummary organize(OrganizeHouseholdCommand command) {
@@ -158,6 +158,7 @@ public class DefaultHouseholdService implements HouseholdService {
         }
     }
 
+    @CacheEvict(value = "households", allEntries = true)
     @Transactional
     @Override
     public void disbandHousehold(UUID householdId, UUID leaderId) {
@@ -175,7 +176,7 @@ public class DefaultHouseholdService implements HouseholdService {
         householdRepository.deleteById(householdId);
     }
 
-    @CachePut(value = "households", key = "#command.playerId")
+    @CacheEvict(value = "households", allEntries = true)
     @Transactional
     @Override
     public Household patchHousehold(PatchHouseholdCommand command) {

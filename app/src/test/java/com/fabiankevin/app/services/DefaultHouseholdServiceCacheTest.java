@@ -10,6 +10,7 @@ import com.fabiankevin.app.models.household.HouseholdMember;
 import com.fabiankevin.app.models.household.HouseholdSummary;
 import com.fabiankevin.app.persistence.HouseholdRepository;
 import com.fabiankevin.app.persistence.InvitationRepository;
+import com.fabiankevin.app.services.commands.household.OrganizeHouseholdCommand;
 import com.fabiankevin.app.services.commands.household.PatchHouseholdCommand;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -31,6 +32,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -170,10 +172,10 @@ class DefaultHouseholdServiceCacheTest {
     }
 
     @Nested
-    class PatchHouseholdCacheUpdate {
+    class PatchHouseholdCacheEviction {
 
         @Test
-        void givenPatchHousehold_thenCacheIsUpdated() {
+        void givenPatchHousehold_thenCacheIsEvicted() {
             UUID leaderId = UUID.randomUUID();
             UUID householdId = UUID.randomUUID();
 
@@ -182,6 +184,10 @@ class DefaultHouseholdServiceCacheTest {
 
             when(householdRepository.findById(householdId)).thenReturn(Optional.of(household));
             when(householdRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            when(householdRepository.retrieveByUserId(leaderId)).thenReturn(List.of(household));
+            when(userClient.getUsersByIds(any())).thenReturn(List.of());
+
+            householdService.retrieveByUserId(leaderId);
 
             PatchHouseholdCommand command = PatchHouseholdCommand.builder()
                     .id(householdId)
@@ -189,11 +195,77 @@ class DefaultHouseholdServiceCacheTest {
                     .playerId(leaderId)
                     .build();
 
-            Household result = householdService.patchHousehold(command);
+            householdService.patchHousehold(command);
 
-            assertNotNull(result);
-            assertEquals("New Name", result.name());
-            verify(householdRepository, times(1)).save(any(Household.class));
+            when(householdRepository.retrieveByUserId(leaderId)).thenReturn(List.of(
+                    buildHousehold(householdId, "New Name", leaderId,
+                            new ArrayList<>(List.of(buildMember(leaderId))))));
+
+            List<HouseholdSummary> afterEviction = householdService.retrieveByUserId(leaderId);
+
+            assertEquals("New Name", afterEviction.getFirst().name());
+            verify(householdRepository, times(2)).retrieveByUserId(leaderId);
+        }
+    }
+
+    @Nested
+    class OrganizeCacheEviction {
+
+        @Test
+        void givenOrganizeHousehold_thenCacheIsEvicted() {
+            UUID leaderId = UUID.randomUUID();
+            UUID householdId = UUID.randomUUID();
+
+            Household household = buildHousehold(householdId, "Existing Household", leaderId,
+                    new ArrayList<>(List.of(buildMember(leaderId))));
+
+            when(householdRepository.retrieveByUserId(leaderId)).thenReturn(List.of(household));
+            when(userClient.getUsersByIds(any())).thenReturn(List.of());
+
+            householdService.retrieveByUserId(leaderId);
+
+            when(householdRepository.findByUserId(leaderId)).thenReturn(Optional.empty());
+            when(householdRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            OrganizeHouseholdCommand command = new OrganizeHouseholdCommand(leaderId, "New Household");
+            householdService.organize(command);
+
+            when(householdRepository.retrieveByUserId(leaderId)).thenReturn(List.of(
+                    buildHousehold(householdId, "New Household", leaderId,
+                            new ArrayList<>(List.of(buildMember(leaderId))))));
+
+            List<HouseholdSummary> afterEviction = householdService.retrieveByUserId(leaderId);
+
+            assertEquals("New Household", afterEviction.getFirst().name());
+            verify(householdRepository, times(2)).retrieveByUserId(leaderId);
+        }
+    }
+
+    @Nested
+    class DisbandHouseholdCacheEviction {
+
+        @Test
+        void givenDisbandHousehold_thenCacheIsEvicted() {
+            UUID leaderId = UUID.randomUUID();
+            UUID householdId = UUID.randomUUID();
+
+            Household household = buildHousehold(householdId, "Family Budget", leaderId,
+                    new ArrayList<>(List.of(buildMember(leaderId))));
+
+            when(householdRepository.findById(householdId)).thenReturn(Optional.of(household));
+            when(householdRepository.retrieveByUserId(leaderId)).thenReturn(List.of(household));
+            when(userClient.getUsersByIds(any())).thenReturn(List.of());
+
+            householdService.retrieveByUserId(leaderId);
+
+            householdService.disbandHousehold(householdId, leaderId);
+
+            when(householdRepository.retrieveByUserId(leaderId)).thenReturn(List.of());
+
+            List<HouseholdSummary> afterEviction = householdService.retrieveByUserId(leaderId);
+
+            assertTrue(afterEviction.isEmpty());
+            verify(householdRepository, times(2)).retrieveByUserId(leaderId);
         }
     }
 }

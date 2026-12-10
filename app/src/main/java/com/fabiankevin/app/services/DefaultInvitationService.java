@@ -81,7 +81,7 @@ public class DefaultInvitationService implements InvitationService {
 
         User recipient = userClient.getUserByEmail(command.inviteeEmail());
 
-        if (isUserParticipant(household, recipient.id())) {
+        if (isUserHouseholdMember(household, recipient.id())) {
             throw new HouseholdMemberAlreadyExistsException();
         }
 
@@ -242,7 +242,7 @@ public class DefaultInvitationService implements InvitationService {
                 .orElseThrow(InvitationNotFoundException::new);
     }
 
-    private boolean isUserParticipant(Household household, UUID userId) {
+    private boolean isUserHouseholdMember(Household household, UUID userId) {
         return Optional.ofNullable(household)
                 .map(Household::members)
                 .map(members -> members.stream().anyMatch(member -> member.userId().equals(userId)))
