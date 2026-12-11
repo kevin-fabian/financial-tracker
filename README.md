@@ -28,19 +28,17 @@ docker exec -i $(docker ps --filter "ancestor=postgres" -q | head -1) bash < doc
 docker exec -i $(docker ps --filter "ancestor=postgres" -q | head -1) psql -U postgres -d identity_service_db -c "SET SEARCH_PATH TO identity_service_schema; SELECT table_name FROM information_schema.tables WHERE table_schema = 'identity_service_schema' ORDER BY table_name;"
 ```
 
-### 3. Build Docker Image
+### 3. Build Docker Image & Deploy the Application
 
 ```bash
+# Apply the local env variables
+export $(grep -v '^#' .env.local | xargs)
+
 # Build the application and create Docker image
 ./mvnw clean package -pl app && docker build -t financial-tracker:0.0.1-SNAPSHOT -f app/Dockerfile .
-```
-
-### 4. Deploy Application
-
-```bash
-# Start the application container
 docker compose -f ./docker-compose/docker-compose-app.yaml up --force-recreate financial-tracker
 ```
+
 
 **Access the API at:** `http://localhost:8050`
 

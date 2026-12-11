@@ -1,29 +1,29 @@
 services:
-  zeny:
+  financial-tracker:
+    build:
+      context: ..
+      dockerfile: app/Dockerfile
+      target: jvm-runtime
     image: financial-tracker:0.0.1-SNAPSHOT
-    container_name: financial-tracker
-    user: "root:root"
     environment:
       SPRING_PROFILES_ACTIVE: nonprod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/financial_tracker_db
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_SCHEMA: financial_tracker_schema
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://host.docker.internal:9000/oauth2/jwks
-      JAVA_TOOL_OPTIONS: "-Xms256m -Xmx384m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError"
+      JAVA_TOOL_OPTIONS: "-XX:+ExitOnOutOfMemoryError"
     ports:
       - "8050:8050"
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-        reservations:
-          memory: 256M
+    mem_limit: 512M
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
     networks:
       - savi-network
-    volumes:
-      # Map the named volume to the container's data directory
-      - h2-data:/opt/app/data
 
 networks:
   savi-network:
     external: true
-
-volumes:
-  h2-data:
