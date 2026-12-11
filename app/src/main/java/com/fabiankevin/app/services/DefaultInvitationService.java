@@ -70,7 +70,6 @@ public class DefaultInvitationService implements InvitationService {
         this.householdEventPublisher = householdEventPublisher;
     }
 
-    // TODO invoke identity-service client to verify if user still have valid entitlement.
     @Transactional
     @Override
     public InvitationSummary sendInvitation(SendInvitationCommand command) {
