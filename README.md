@@ -1,17 +1,48 @@
 # Financial Tracker
 
-A multi-currency personal finance application built with Spring Boot 3, supporting accounts, transactions, categories, statistics, budgets, recurring transactions, shopping lists, and household collaboration.
+A multi-currency personal finance application built with Spring Boot 4, supporting accounts, transactions, categories, statistics, budgets, recurring transactions, shopping lists, household collaboration, and cross-device synchronization.
 
-## Quick Start
+## Overview
 
-### 1. Start PostgreSQL Database
+Financial Tracker is a REST API service for managing personal finances. It provides:
+
+- **Accounts** — multi-currency financial accounts with balance tracking
+- **Transactions** — income and expense recording with batch import and summary series
+- **Categories** — transaction categorization with aggregated spending data
+- **Statistics** — balance, income, expense, and growth metrics with daily breakdowns
+- **Budgets** — spending budgets with aggregated consumption tracking
+- **Recurring Transactions** — scheduled transaction templates with automatic generation
+- **Shopping Lists** — collaborative shopping lists with item management and completion tracking
+- **Households** — shared financial management with invitations, member management, and real-time WebSocket updates
+- **Sync** — cross-device data synchronization with cursor-based change tracking
+
+The service authenticates via OAuth2 JWT (DPoP) and integrates with an external identity service for user management and entitlement checks.
+
+## Tech Stack
+
+- **Java** 25
+- **Spring Boot** 4.x
+- **PostgreSQL** 17
+
+## Prerequisites
+
+- **Java** 25 (JDK)
+- **Maven** 3.9+ (or use the included `./mvnw` wrapper)
+- **Docker** and **Docker Compose** (for PostgreSQL and Adminer)
+- An external **identity-service** instance for OAuth2 authentication (JWT issuer and JWKS endpoint)
+
+## Getting Started
+
+### 1. Start PostgreSQL and Adminer
 
 ```bash
 cd docker-compose
 docker compose up -d
 ```
 
-### 2. Create Database Users & Schema
+This starts PostgreSQL 17 on port `5432` and Adminer on port `8880`.
+
+### 2. Create Database Users and Schema
 
 ```bash
 # Create users and database
@@ -21,163 +52,254 @@ docker exec -i $(docker ps --filter "ancestor=postgres" -q | head -1) psql -U po
 docker exec -i $(docker ps --filter "ancestor=postgres" -q | head -1) bash < docker-compose/db/init/02-create-schema.sh
 ```
 
-**Verify schema creation:**
+### 3. Configure Environment
+
+Create a `.env.local` file in the project root (or use the existing one):
 
 ```bash
-# List tables in identity_service_schema (or financial_tracker_schema)
-docker exec -i $(docker ps --filter "ancestor=postgres" -q | head -1) psql -U postgres -d identity_service_db -c "SET SEARCH_PATH TO identity_service_schema; SELECT table_name FROM information_schema.tables WHERE table_schema = 'identity_service_schema' ORDER BY table_name;"
+DB_USERNAME=financial_tracker_apps
+DB_PASSWORD=financial_tracker_apps
 ```
 
-### 3. Build Docker Image & Deploy the Application
+### 4. Build and Run
 
 ```bash
-# Apply the local env variables
-export $(grep -v '^#' .env.local | xargs)
-
-# Build the application and create Docker image
-./mvnw clean package -pl app && docker build -t financial-tracker:0.0.1-SNAPSHOT -f app/Dockerfile .
-docker compose -f ./docker-compose/docker-compose-app.yaml up --force-recreate financial-tracker
-```
-
-
-**Access the API at:** `http://localhost:8050`
-
----
-
-## Database Management
-
-### Liquibase Commands
-
-```bash
-# Apply pending changesets
+# Apply Liquibase migrations
 ./mvnw liquibase:update -pl app
 
-# Drop all database objects (development only!)
-./mvnw liquibase:dropAll -pl app
+# Build the application
+./mvnw clean package -pl app
 
-# Rollback to a specific tag
-./mvnw liquibase:rollback -Dliquibase.rollbackTag=1.x -pl app
-./mvnw liquibase:rollback -Dliquibase.rollbackTag=1.1 -pl app
-
-# Clear checksums (fix mismatched checksums)
-./mvnw liquibase:clearCheckSums -pl app
+# Run locally
+./mvnw spring-boot:run -pl app
 ```
 
-### Manual Database Setup
+The application starts on port **8050** with the `local-pg` profile (PostgreSQL).
 
-If Liquibase fails or you need to reset the database manually:
+### 5. Access the Application
 
-```bash
-# 1. Drop all objects
-./mvnw liquibase:dropAll -pl app
+- **API**: http://localhost:8050
+- **Swagger UI**: http://localhost:8050/swagger-ui.html
+- **Adminer**: http://localhost:8880 (database administration)
 
-# 2. Recreate users and schema
-docker exec -i $(docker ps --filter "ancestor=postgres" -q | head -1) psql -U postgres -d postgres < docker-compose/db/init/01-create-users.sql
-docker exec -i $(docker ps --filter "ancestor=postgres" -q | head -1) bash < docker-compose/db/init/02-create-schema.sh
+## Configuration
 
-# 3. Apply migrations
-./mvnw liquibase:update -pl app
+### Spring Profiles
+
+| Profile | Description | Database |
+|---|---|---|
+| `local-pg` (default) | Local development with PostgreSQL | PostgreSQL on `localhost:5432` |
+| `local` | Local development with H2 file-based DB | H2 file at `./data/expense-tracker-db` |
+| `nonprod` | Docker-based non-production deployment | PostgreSQL via Docker network |
+| `prod` | Production deployment | PostgreSQL on `localhost:5432` |
+
+### Environment Variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `DB_USERNAME` | Yes (Docker) | PostgreSQL application user |
+| `DB_PASSWORD` | Yes (Docker) | PostgreSQL application password |
+| `SPRING_PROFILES_ACTIVE` | Yes (Docker) | Active Spring profile |
+| `SPRING_DATASOURCE_URL` | Yes (Docker) | JDBC connection URL |
+| `SPRING_DATASOURCE_USERNAME` | Yes (Docker) | Database username |
+| `SPRING_DATASOURCE_PASSWORD` | Yes (Docker) | Database password |
+| `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI` | Yes (Docker) | JWKS endpoint for JWT validation |
+| `SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_IDENTITY_TOKEN_URI` | Yes (Docker) | OAuth2 token endpoint |
+| `APP_CLIENTS_IDENTITY_SERVICE_BASE_URL` | Yes (Docker) | Identity service base URL |
+| `APP_CLIENTS_IDENTITY_SERVICE_CLIENT_ID` | Yes (Docker) | OAuth2 client ID |
+
+### Key Application Settings
+
+- **Server port**: 8050
+- **API versioning**: `X-API-VERSION` header (default `v1`)
+- **Virtual threads**: enabled
+- **JPA batch size**: 50
+- **Cache**: Caffeine with 5-minute TTL, 10,000 max entries (categories, accounts, transactions, icons, households)
+
+## Commands
+
+### Development
+
+| Command | Description |
+|---|---|
+| `./mvnw spring-boot:run -pl app` | Run the application locally |
+| `./mvnw clean package -pl app` | Build the application JAR |
+
+### Build
+
+| Command | Description |
+|---|---|
+| `./mvnw clean package -pl app` | Build and package the application |
+| `docker build -t financial-tracker:0.0.1-SNAPSHOT -f app/Dockerfile .` | Build Docker image |
+
+### Test
+
+| Command | Description |
+|---|---|
+| `./mvnw test -pl app` | Run all tests |
+| `./mvnw test -pl app -Dtest=ClassName` | Run a specific test class |
+| `./mvnw test -pl app -Dtest=ClassName#methodName` | Run a specific test method |
+
+### Database (Liquibase)
+
+| Command | Description |
+|---|---|
+| `./mvnw liquibase:update -pl app` | Apply pending database changesets |
+| `./mvnw liquibase:status -pl app` | Show changelog status |
+| `./mvnw liquibase:changelogReport -pl app` | Show detailed changelog report |
+| `./mvnw liquibase:rollback -Dliquibase.rollbackTag=1.0 -pl app` | Rollback to a specific tag |
+| `./mvnw liquibase:clearCheckSums -pl app` | Clear checksums (fix mismatches) |
+| `./mvnw liquibase:dropAll -pl app` | Drop all database objects (dev only) |
+
+### Docker Deployment
+
+| Command | Description |
+|---|---|
+| `export $(grep -v '^#' .env.local \| xargs)` | Load environment variables |
+| `docker compose -f ./docker-compose/docker-compose-app.yaml up --force-recreate financial-tracker` | Deploy the application via Docker Compose |
+
+## Project Structure
+
 ```
-
-### Verify Database State
-
-```bash
-# List all tables in financial_tracker_schema
-docker exec -i $(docker ps --filter "ancestor=postgres" -q | head -1) psql -U postgres -d financial_tracker_db -c "SET SEARCH_PATH TO financial_tracker_schema; SELECT table_name FROM information_schema.tables WHERE table_schema = 'financial_tracker_schema' ORDER BY table_name;"
-
-# Check Liquibase changelog status
-./mvnw liquibase:status -pl app
-
-# Show detailed changelog report
-./mvnw liquibase:changelogReport -pl app
+financial-tracker/
+├── app/
+│   ├── src/
+│   │   ├── main/
+│   │   │   ├── java/com/fabiankevin/app/
+│   │   │   │   ├── accounts/          # Account feature (domain, persistence, web)
+│   │   │   │   ├── categories/        # Category feature (domain, persistence, web)
+│   │   │   │   ├── transactions/      # Transaction feature (web layer)
+│   │   │   │   ├── shopping_lists/    # Shopping list feature (domain)
+│   │   │   │   ├── sync_devices/      # Sync feature (domain, persistence, web)
+│   │   │   │   ├── services/          # Shared domain services (budgets, stats, households, etc.)
+│   │   │   │   ├── models/            # Shared domain models (Transaction, Amount, Page, etc.)
+│   │   │   │   ├── persistence/       # Shared JPA repositories and entities
+│   │   │   │   ├── web/               # Shared controllers (budgets, stats, households, etc.)
+│   │   │   │   ├── config/            # Spring configuration (security, cache, OpenAPI, WebSocket)
+│   │   │   │   ├── clients/           # External service clients (identity-service)
+│   │   │   │   ├── events/            # Event publishers (WebSocket)
+│   │   │   │   ├── schedulers/        # Scheduled tasks
+│   │   │   │   └── exceptions/        # Domain exceptions
+│   │   │   └── resources/
+│   │   │       ├── application.yaml           # Base configuration
+│   │   │       ├── application-local.yaml     # H2 profile
+│   │   │       ├── application-local-pg.yaml  # PostgreSQL local profile
+│   │   │       ├── application-nonprod.yaml   # Non-production profile
+│   │   │       ├── application-prod.yaml      # Production profile
+│   │   │       └── db/                        # Liquibase changelogs
+│   │   └── test/                    # Test suite
+│   ├── Dockerfile                   # Multi-stage Docker build
+│   └── pom.xml                      # App module POM
+├── docker-compose/
+│   ├── docker-compose.yaml          # PostgreSQL + Adminer
+│   ├── docker-compose-app.yaml      # Application deployment
+│   └── db/init/                     # Database initialization scripts
+├── pom.xml                          # Parent POM
+└── .env.local                       # Environment variables (not committed)
 ```
-
----
 
 ## Testing
+
+### Running Tests
 
 ```bash
 # Run all tests
 ./mvnw test -pl app
 
-# Run specific test class
+# Run a specific test class
 ./mvnw test -pl app -Dtest=CategoryControllerSpringBootTest
 
-# Filter by method
+# Run a specific test method
 ./mvnw test -pl app -Dtest=TransactionServiceTest#testCreateTransaction
+````
+
+## Build and Deployment
+
+### Local Build
+
+```bash
+./mvnw clean package -pl app
 ```
 
----
+This produces an executable JAR at `app/target/app-0.0.1-SNAPSHOT.jar`.
 
-## Architecture
+### Docker Build
 
-- **Layered Hexagonal**: `controllers -> services -> repositories -> jpa_repositories -> entities`
-- **Domain Models**: Immutable records in `models/` package with `@Builder(toBuilder = true)`
-- **Security**: OAuth2 resource server with JWT authentication
-- **API Versioning**: `X-API-VERSION` header (default `v1`)
-- **Database**: PostgreSQL with Liquibase migrations
+```bash
+# Build the Docker image
+docker build -t financial-tracker:0.0.1-SNAPSHOT -f app/Dockerfile .
 
-### Key Components
+# Deploy using Docker Compose
+export $(grep -v '^#' .env.local | xargs)
+docker compose -f ./docker-compose/docker-compose-app.yaml up --force-recreate financial-tracker
+```
 
-| Component | Path |
-|-----------|------|
-| Entry Point | `app/src/main/java/com/fabiankevin/app/App.java` |
-| Controllers | `controllers/` |
-| Services | `services/` |
-| Repositories | `persistence/` |
-| Domain Models | `models/` |
-| JPA Entities | `persistence/entities/` |
-| Liquibase | `app/src/main/resources/db/` |
+The Dockerfile uses a multi-stage build with `eclipse-temurin:25-jre` as the runtime base. The container runs as a non-root user (UID 10001) with a read-only filesystem and `no-new-privileges` security option.
 
----
+### Deployment Requirements
 
-## API Endpoints
+- PostgreSQL 17 database with `financial_tracker_schema`
+- External identity-service for OAuth2 authentication
+- Docker network `savi-network` (external) for container communication
 
-| Controller | Path | Auth Required |
-|-----------|------|---------------|
-| `AccountController` | `/api/accounts` | USER |
-| `CategoryController` | `/api/categories` | USER |
-| `TransactionController` | `/api/transactions` | USER |
-| `StatsController` | `/api/stats` | USER |
-| `BudgetController` | `/api/budgets` | USER |
-| `RecurringTransactionController` | `/api/recurring-transactions` | USER |
-| `HouseholdController` | `/api/parties` | USER |
-| `InvitationController` | `/api/parties/invitations` | USER |
-| `UserCreatedEventController` | `/api/users` | user:provision |
+## Additional Notes
 
-**Public Endpoints**: `/actuator/health`, `/actuator/info`, `/actuator/prometheus`, `/swagger-ui/**`, `/v3/api-docs/**`
+### Architecture
 
----
+The project follows a **light hexagonal architecture** with feature-based modules:
 
-## Configuration
+- **Feature modules** (`accounts`, `categories`, `transactions`, `sync_devices`) contain their own `domain/`, `persistence/`, and `web/` layers
+- **Shared modules** (`services`, `models`, `persistence`, `web`) contain cross-cutting concerns (budgets, stats, households, shopping lists)
+- **Domain models** are immutable Java records with `@Builder(toBuilder = true)`
+- **Repository pattern**: domain repository interfaces with `Default*Repository` adapters and `Jpa*Repository` Spring Data interfaces
 
-- **Default Profile**: `local` (uses H2 file-based database for development)
-- **PostgreSQL Profile**: `local-pg`
-- **Application Port**: 8050
-- **Adminer**: http://localhost:8880 (database administration interface)
-- **Swagger UI**: http://localhost:8050/swagger-ui.html
+### Security
 
----
+- OAuth2 Resource Server with JWT validation (DPoP enabled)
+- Role hierarchy: `ADMIN > USER`
+- Authorities extracted from JWT `scope` and `roles` claims
+- Public endpoints: `/actuator/health`, `/actuator/info`, `/actuator/prometheus`, `/swagger-ui/**`, `/v3/api-docs/**`
 
-## Troubleshooting
+### Real-time Updates
 
-### Liquibase Checksum Mismatch
+WebSocket endpoints for household collaboration:
 
+- `/topic/households/{id}` — household updates
+- `/topic/households/{id}/transactions` — transaction changes
+- `/topic/households/{id}/budgets` — budget changes
+- `/topic/households/{id}/recurring-transactions` — recurring transaction changes
+- `/topic/households/{id}/accounts` — account changes
+- `/topic/households/{id}/categories` — category changes
+- `/queue/household-invitations` — invitation notifications
+- `/queue/shopping-lists` — shopping list notifications
+
+### Database Migrations
+
+Liquibase manages all schema changes. The initial schema is defined in `db.changelog.1.0.initial-schema.yml`. Always run `./mvnw liquibase:update -pl app` after pulling changes that include new migrations.
+
+### Troubleshooting
+
+**Liquibase checksum mismatch:**
 ```bash
 ./mvnw liquibase:clearCheckSums -pl app
 ./mvnw liquibase:update -pl app
 ```
 
-### Database Connection Issues
-
-1. Verify PostgreSQL is running: `docker ps | grep postgres`
-2. Check logs: `docker logs postgres`
-3. Test connection: `docker exec -i postgres psql -U postgres -d postgres -c "SELECT 1;"`
-
-### Schema Not Found
-
-Ensure users and schema are created:
+**Database connection issues:**
 ```bash
+# Verify PostgreSQL is running
+docker ps | grep postgres
+
+# Check logs
+docker logs postgres
+
+# Test connection
+docker exec -i postgres psql -U postgres -d postgres -c "SELECT 1;"
+```
+
+**Schema not found:**
+```bash
+# Recreate users and schema
 docker exec -i $(docker ps --filter "ancestor=postgres" -q | head -1) psql -U postgres -d postgres < docker-compose/db/init/01-create-users.sql
 docker exec -i $(docker ps --filter "ancestor=postgres" -q | head -1) bash < docker-compose/db/init/02-create-schema.sh
 ```
