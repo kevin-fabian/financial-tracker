@@ -11,7 +11,10 @@ services:
       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       SPRING_DATASOURCE_HIKARI_SCHEMA: financial_tracker_schema
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://host.docker.internal:9000/oauth2/jwks
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:9000/oauth2/jwks
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_IDENTITY_TOKEN_URI: http://identity-service:9000/oauth2/token
+      APP_CLIENTS_IDENTITY_SERVICE_BASE_URL: http://identity-service:9000/api
+      APP_CLIENTS_IDENTITY_SERVICE_CLIENT_ID: financial-tracker-client
       JAVA_TOOL_OPTIONS: "-XX:+ExitOnOutOfMemoryError"
     ports:
       - "8050:8050"
