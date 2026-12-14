@@ -3,11 +3,9 @@ package com.fabiankevin.app.services;
 import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
-import com.fabiankevin.app.exceptions.EmptyShoppingListException;
 import com.fabiankevin.app.exceptions.InvalidNotesException;
 import com.fabiankevin.app.exceptions.ShoppingItemNotFoundException;
 import com.fabiankevin.app.exceptions.ShoppingListNotFoundException;
-import com.fabiankevin.app.exceptions.UnpurchasedItemsException;
 import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.enums.ItemPriority;
@@ -19,7 +17,6 @@ import com.fabiankevin.app.models.shopping_list.ShoppingList;
 import com.fabiankevin.app.models.shopping_list.ShoppingListSummary;
 import com.fabiankevin.app.persistence.ShoppingItemRepository;
 import com.fabiankevin.app.persistence.ShoppingListRepository;
-import com.fabiankevin.app.services.shopping_list.commands.CompleteShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingItemCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.DeleteShoppingItemCommand;
@@ -235,6 +232,89 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.updateShoppingList(command));
 
             verify(shoppingListRepository, never()).save(any());
+        }
+
+        @Test
+        void givenFinalAmount_shouldPatchFinalAmount() {
+            UUID userId = UUID.randomUUID();
+            UUID shoppingListId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            ShoppingList existing = ShoppingList.builder()
+                    .id(shoppingListId)
+                    .name("Groceries")
+                    .description("Weekly groceries")
+                    .status(ShoppingListStatus.ACTIVE)
+                    .userId(userId)
+                    .budget(200.0)
+                    .items(new ArrayList<>())
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            UpdateShoppingListCommand command = UpdateShoppingListCommand.builder()
+                    .shoppingListId(shoppingListId)
+                    .userId(userId)
+                    .finalAmount(185.0)
+                    .build();
+
+            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
+            when(shoppingListRepository.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
+            when(userClient.getUsersByIds(List.of(userId)))
+                    .thenReturn(List.of(User.builder().id(userId).firstName("John").lastName("Doe").build()));
+
+            ShoppingListSummary updated = shoppingListService.updateShoppingList(command);
+
+            assertEquals(shoppingListId, updated.id(), "id should be preserved");
+            assertEquals(185.0, updated.finalAmount(), "finalAmount should be patched");
+            assertEquals(200.0, updated.budget(), "budget should remain unchanged");
+            assertEquals("Groceries", updated.name(), "name should remain unchanged");
+
+            ArgumentCaptor<ShoppingList> captor = ArgumentCaptor.forClass(ShoppingList.class);
+            verify(shoppingListRepository, times(1)).update(captor.capture());
+            assertEquals(185.0, captor.getValue().finalAmount(), "saved finalAmount should match command");
+        }
+
+        @Test
+        void givenCompletedAt_shouldPatchCompletedAt() {
+            UUID userId = UUID.randomUUID();
+            UUID shoppingListId = UUID.randomUUID();
+            Instant now = Instant.now();
+            Instant completedAt = Instant.now();
+
+            ShoppingList existing = ShoppingList.builder()
+                    .id(shoppingListId)
+                    .name("Groceries")
+                    .description("Weekly groceries")
+                    .status(ShoppingListStatus.ACTIVE)
+                    .userId(userId)
+                    .budget(200.0)
+                    .items(new ArrayList<>())
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            UpdateShoppingListCommand command = UpdateShoppingListCommand.builder()
+                    .shoppingListId(shoppingListId)
+                    .userId(userId)
+                    .completedAt(completedAt)
+                    .build();
+
+            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
+            when(shoppingListRepository.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
+            when(userClient.getUsersByIds(List.of(userId)))
+                    .thenReturn(List.of(User.builder().id(userId).firstName("John").lastName("Doe").build()));
+
+            ShoppingListSummary updated = shoppingListService.updateShoppingList(command);
+
+            assertEquals(shoppingListId, updated.id(), "id should be preserved");
+            assertEquals(completedAt, updated.completedAt(), "completedAt should be patched");
+            assertEquals(200.0, updated.budget(), "budget should remain unchanged");
+            assertEquals("Groceries", updated.name(), "name should remain unchanged");
+
+            ArgumentCaptor<ShoppingList> captor = ArgumentCaptor.forClass(ShoppingList.class);
+            verify(shoppingListRepository, times(1)).update(captor.capture());
+            assertEquals(completedAt, captor.getValue().completedAt(), "saved completedAt should match command");
         }
     }
 
@@ -615,333 +695,6 @@ class DefaultShoppingListServiceTest {
                     () -> shoppingListService.deleteShoppingList(command));
 
             verify(shoppingListRepository, never()).deleteById(any());
-        }
-    }
-
-    @Nested
-    class CompleteShoppingList {
-        @Test
-        void givenAllItemsPurchased_shouldReturnSummary() {
-            UUID shoppingListId = UUID.randomUUID();
-            UUID userId = UUID.randomUUID();
-            UUID addedBy = UUID.randomUUID();
-            Instant now = Instant.now();
-
-            ShoppingItem item1 = ShoppingItem.builder()
-                    .id(UUID.randomUUID())
-                    .name("Milk")
-                    .category("Dairy")
-                    .quantity(2.0)
-                    .unit("liters")
-                    .price(3.5)
-                    .purchased(true)
-                    .priority(ItemPriority.HIGH)
-                    .addedBy(addedBy)
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            ShoppingItem item2 = ShoppingItem.builder()
-                    .id(UUID.randomUUID())
-                    .name("Bread")
-                    .category("Bakery")
-                    .quantity(1.0)
-                    .unit("loaf")
-                    .price(2.5)
-                    .purchased(true)
-                    .priority(ItemPriority.HIGH)
-                    .addedBy(addedBy)
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            ShoppingList existing = ShoppingList.builder()
-                    .id(shoppingListId)
-                    .name("Groceries")
-                    .status(ShoppingListStatus.ACTIVE)
-                    .userId(userId)
-                    .items(List.of(item1, item2))
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            CompleteShoppingListCommand command = CompleteShoppingListCommand.builder()
-                    .shoppingListId(shoppingListId)
-                    .finalAmount(6.0)
-                    .userId(userId)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
-            when(shoppingListRepository.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
-            when(userClient.getUsersByIds(any())).thenReturn(List.of(
-                    User.builder().id(userId).firstName("John").lastName("Doe").build(),
-                    User.builder().id(addedBy).firstName("Jane").lastName("Smith").build()
-            ));
-
-            ShoppingListSummary completed = shoppingListService.completeShoppingList(command);
-
-            // identity & ownership
-            assertEquals(shoppingListId, completed.id(), "id should be preserved");
-            assertEquals(userId, completed.user().id(), "user should be enriched from UserClient");
-
-            // completion fields
-            assertEquals(ShoppingListStatus.COMPLETED, completed.status(), "status should be COMPLETED");
-            assertEquals(6.0, completed.finalAmount(), "finalAmount should match command");
-            assertNotNull(completed.completedAt(), "completedAt should be set");
-            assertNotNull(completed.updatedAt(), "updatedAt should be updated");
-
-            // items preserved
-            assertEquals(2, completed.items().size(), "items should be preserved");
-            assertTrue(completed.items().stream().allMatch(ShoppingItemSummary::purchased),
-                    "all items should remain purchased");
-
-            // user enrichment
-            assertNotNull(completed.user(), "user should be enriched");
-            assertEquals("John Doe", completed.user().fullName(), "user fullName should be enriched");
-            assertEquals("JD", completed.user().initial(), "user initial should be enriched");
-            assertNotNull(completed.updatedByUserId(), "updatedByUserId should be set");
-            assertEquals(userId, completed.updatedByUserId(), "updatedByUserId should be the userId");
-
-            ArgumentCaptor<ShoppingList> captor = ArgumentCaptor.forClass(ShoppingList.class);
-            verify(shoppingListRepository, times(1)).update(captor.capture());
-            ShoppingList savedList = captor.getValue();
-            assertEquals(ShoppingListStatus.COMPLETED, savedList.status(), "saved status should be COMPLETED");
-            assertEquals(6.0, savedList.finalAmount(), "saved finalAmount should match command");
-            assertNotNull(savedList.completedAt(), "saved completedAt should be set");
-
-            verify(userClient, times(1)).getUsersByIds(any());
-        }
-
-        @Test
-        void givenListCreatedBySharedUser_shouldSucceed() {
-            UUID shoppingListId = UUID.randomUUID();
-            UUID listOwner = UUID.randomUUID();
-            UUID sharedUser = UUID.randomUUID();
-            UUID addedBy = UUID.randomUUID();
-            Instant now = Instant.now();
-
-            ShoppingItem item1 = ShoppingItem.builder()
-                    .id(UUID.randomUUID())
-                    .name("Milk")
-                    .category("Dairy")
-                    .quantity(2.0)
-                    .unit("liters")
-                    .price(3.5)
-                    .purchased(true)
-                    .priority(ItemPriority.HIGH)
-                    .addedBy(addedBy)
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            ShoppingItem item2 = ShoppingItem.builder()
-                    .id(UUID.randomUUID())
-                    .name("Bread")
-                    .category("Bakery")
-                    .quantity(1.0)
-                    .unit("loaf")
-                    .price(2.5)
-                    .purchased(true)
-                    .priority(ItemPriority.HIGH)
-                    .addedBy(addedBy)
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            ShoppingList existing = ShoppingList.builder()
-                    .id(shoppingListId)
-                    .name("Groceries")
-                    .status(ShoppingListStatus.ACTIVE)
-                    .userId(listOwner)
-                    .sharedWithUserIds(List.of(sharedUser))
-                    .items(List.of(item1, item2))
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            CompleteShoppingListCommand command = CompleteShoppingListCommand.builder()
-                    .shoppingListId(shoppingListId)
-                    .finalAmount(6.0)
-                    .userId(sharedUser)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
-            when(shoppingListRepository.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
-            when(userClient.getUsersByIds(any())).thenReturn(List.of(
-                    User.builder().id(listOwner).firstName("John").lastName("Doe").build(),
-                    User.builder().id(addedBy).firstName("Jane").lastName("Smith").build(),
-                    User.builder().id(sharedUser).firstName("Alice").lastName("Brown").build()
-            ));
-
-            ShoppingListSummary completed = shoppingListService.completeShoppingList(command);
-
-            // identity & ownership
-            assertEquals(shoppingListId, completed.id(), "id should be preserved");
-            assertEquals(listOwner, completed.user().id(), "user should be the list owner (resolved by toSummary)");
-
-            // completion fields
-            assertEquals(ShoppingListStatus.COMPLETED, completed.status(), "status should be COMPLETED");
-            assertEquals(6.0, completed.finalAmount(), "finalAmount should match command");
-            assertNotNull(completed.completedAt(), "completedAt should be set");
-            assertNotNull(completed.updatedAt(), "updatedAt should be updated");
-
-            // items preserved
-            assertEquals(2, completed.items().size(), "items should be preserved");
-            assertTrue(completed.items().stream().allMatch(ShoppingItemSummary::purchased),
-                    "all items should remain purchased");
-
-            // user enrichment — toSummary resolves the list owner, not the completing user
-            assertNotNull(completed.user(), "user should be enriched");
-            assertEquals("John Doe", completed.user().fullName(), "user fullName should be the list owner");
-            assertEquals("JD", completed.user().initial(), "user initial should be the list owner");
-            assertNotNull(completed.updatedByUserId(), "updatedByUserId should be set");
-            assertEquals(sharedUser, completed.updatedByUserId(), "updatedByUserId should be the completing shared user");
-
-            ArgumentCaptor<ShoppingList> captor = ArgumentCaptor.forClass(ShoppingList.class);
-            verify(shoppingListRepository, times(1)).update(captor.capture());
-            ShoppingList savedList = captor.getValue();
-            assertEquals(ShoppingListStatus.COMPLETED, savedList.status(), "saved status should be COMPLETED");
-            assertEquals(6.0, savedList.finalAmount(), "saved finalAmount should match command");
-            assertNotNull(savedList.completedAt(), "saved completedAt should be set");
-        }
-
-        @Test
-        void givenListNotFound_shouldThrowAndDoesNotComplete() {
-            UUID shoppingListId = UUID.randomUUID();
-            UUID userId = UUID.randomUUID();
-
-            CompleteShoppingListCommand command = CompleteShoppingListCommand.builder()
-                    .shoppingListId(shoppingListId)
-                    .finalAmount(10.0)
-                    .userId(userId)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.empty());
-
-            assertThrows(ShoppingListNotFoundException.class,
-                    () -> shoppingListService.completeShoppingList(command));
-
-            verify(shoppingListRepository, never()).save(any());
-        }
-
-        @Test
-        void givenWrongUser_shouldThrowAndDoesNotComplete() {
-            UUID shoppingListId = UUID.randomUUID();
-            UUID ownerUserId = UUID.randomUUID();
-            UUID wrongUserId = UUID.randomUUID();
-            Instant now = Instant.now();
-
-            ShoppingList existing = ShoppingList.builder()
-                    .id(shoppingListId)
-                    .name("Groceries")
-                    .status(ShoppingListStatus.ACTIVE)
-                    .userId(ownerUserId)
-                    .items(new ArrayList<>())
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            CompleteShoppingListCommand command = CompleteShoppingListCommand.builder()
-                    .shoppingListId(shoppingListId)
-                    .finalAmount(10.0)
-                    .userId(wrongUserId)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
-
-            assertThrows(ForbiddenException.class,
-                    () -> shoppingListService.completeShoppingList(command));
-
-            verify(shoppingListRepository, never()).update(any());
-        }
-
-        @Test
-        void givenEmptyItems_shouldThrowAndDoesNotComplete() {
-            UUID shoppingListId = UUID.randomUUID();
-            UUID userId = UUID.randomUUID();
-            Instant now = Instant.now();
-
-            ShoppingList existing = ShoppingList.builder()
-                    .id(shoppingListId)
-                    .name("Groceries")
-                    .status(ShoppingListStatus.ACTIVE)
-                    .userId(userId)
-                    .items(new ArrayList<>())
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            CompleteShoppingListCommand command = CompleteShoppingListCommand.builder()
-                    .shoppingListId(shoppingListId)
-                    .finalAmount(10.0)
-                    .userId(userId)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
-
-            assertThrows(EmptyShoppingListException.class,
-                    () -> shoppingListService.completeShoppingList(command));
-
-            verify(shoppingListRepository, never()).save(any());
-        }
-
-        @Test
-        void givenUnpurchasedItems_shouldThrowAndDoesNotComplete() {
-            UUID shoppingListId = UUID.randomUUID();
-            UUID userId = UUID.randomUUID();
-            UUID addedBy = UUID.randomUUID();
-            Instant now = Instant.now();
-
-            ShoppingItem item1 = ShoppingItem.builder()
-                    .id(UUID.randomUUID())
-                    .name("Milk")
-                    .category("Dairy")
-                    .quantity(2.0)
-                    .unit("liters")
-                    .price(3.5)
-                    .purchased(true)
-                    .priority(ItemPriority.HIGH)
-                    .addedBy(addedBy)
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            ShoppingItem item2 = ShoppingItem.builder()
-                    .id(UUID.randomUUID())
-                    .name("Bread")
-                    .category("Bakery")
-                    .quantity(1.0)
-                    .unit("loaf")
-                    .price(2.5)
-                    .purchased(false)
-                    .priority(ItemPriority.HIGH)
-                    .addedBy(addedBy)
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            ShoppingList existing = ShoppingList.builder()
-                    .id(shoppingListId)
-                    .name("Groceries")
-                    .status(ShoppingListStatus.ACTIVE)
-                    .userId(userId)
-                    .items(List.of(item1, item2))
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build();
-
-            CompleteShoppingListCommand command = CompleteShoppingListCommand.builder()
-                    .shoppingListId(shoppingListId)
-                    .finalAmount(10.0)
-                    .userId(userId)
-                    .build();
-
-            when(shoppingListRepository.findById(shoppingListId)).thenReturn(Optional.of(existing));
-
-            assertThrows(UnpurchasedItemsException.class,
-                    () -> shoppingListService.completeShoppingList(command));
-
-            verify(shoppingListRepository, never()).save(any());
         }
     }
 

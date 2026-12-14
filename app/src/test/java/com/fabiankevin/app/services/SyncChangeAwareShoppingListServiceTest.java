@@ -7,7 +7,6 @@ import com.fabiankevin.app.models.shopping_list.ShoppingItem;
 import com.fabiankevin.app.models.shopping_list.ShoppingItemSummary;
 import com.fabiankevin.app.models.shopping_list.ShoppingList;
 import com.fabiankevin.app.models.shopping_list.ShoppingListSummary;
-import com.fabiankevin.app.services.shopping_list.commands.CompleteShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingItemCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.DeleteShoppingItemCommand;
@@ -193,49 +192,6 @@ class SyncChangeAwareShoppingListServiceTest {
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
             ShoppingList expectedModel = jsonMapper.readValue(captor.getValue().payload(), ShoppingList.class);
-            ShoppingList expectedModelFromSummary = expected.toModel();
-            assertThat(expectedModel).isEqualTo(expectedModelFromSummary);
-        }
-    }
-
-    @Nested
-    class CompleteShoppingList {
-
-        @Test
-        void givenList_shouldDelegateAndRegisterUpdateChange() {
-            UUID userId = UUID.randomUUID();
-            UUID listId = UUID.randomUUID();
-            CompleteShoppingListCommand command = CompleteShoppingListCommand.builder()
-                    .shoppingListId(listId)
-                    .finalAmount(185.0)
-                    .userId(userId)
-                    .build();
-
-            ShoppingListSummary expected = ShoppingListSummary.builder()
-                    .id(listId)
-                    .name("Groceries")
-                    .status(ShoppingListStatus.COMPLETED)
-                    .finalAmount(185.0)
-                    .completedAt(Instant.parse("2025-06-01T12:00:00Z"))
-                    .items(List.of())
-                    .user(com.fabiankevin.app.models.User.builder().id(userId).firstName("John").lastName("Doe").build())
-                    .budget(200.0)
-                    .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
-                    .updatedAt(Instant.parse("2025-06-01T12:00:00Z"))
-                    .build();
-
-            when(delegate.completeShoppingList(command)).thenReturn(expected);
-
-            ShoppingListSummary result = service.completeShoppingList(command);
-
-            assertThat(result).isSameAs(expected);
-            ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
-            verify(syncChangeService, times(1)).create(captor.capture());
-            CreateSyncChangeCommand change = captor.getValue();
-            assertThat(change.entityType()).isEqualTo(EntityType.SHOPPING_LISTS);
-            assertThat(change.entityId()).isEqualTo(listId);
-            assertThat(change.operation()).isEqualTo(SyncChangeOperationType.UPDATE);
-            ShoppingList expectedModel = jsonMapper.readValue(change.payload(), ShoppingList.class);
             ShoppingList expectedModelFromSummary = expected.toModel();
             assertThat(expectedModel).isEqualTo(expectedModelFromSummary);
         }

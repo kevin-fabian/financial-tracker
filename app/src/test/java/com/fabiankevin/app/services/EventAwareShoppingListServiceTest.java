@@ -10,7 +10,6 @@ import com.fabiankevin.app.models.enums.ShoppingListStatus;
 import com.fabiankevin.app.models.enums.TransactionType;
 import com.fabiankevin.app.models.shopping_list.ShoppingItemSummary;
 import com.fabiankevin.app.models.shopping_list.ShoppingListSummary;
-import com.fabiankevin.app.services.shopping_list.commands.CompleteShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingItemCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.DeleteShoppingItemCommand;
@@ -130,55 +129,6 @@ class EventAwareShoppingListServiceTest {
             when(delegate.createShoppingList(command)).thenReturn(expected);
 
             ShoppingListSummary result = service.createShoppingList(command);
-
-            assertThat(result).isSameAs(expected);
-            verify(shoppingListEventPublisher, never()).publish(any(), any());
-        }
-    }
-
-    @Nested
-    class CompleteShoppingList {
-
-        @Test
-        void givenExistingList_shouldDelegateAndPublishCompletedEvent() {
-            UUID userId = UUID.randomUUID();
-            UUID listId = UUID.randomUUID();
-            UUID sharedId = UUID.randomUUID();
-            CompleteShoppingListCommand command = CompleteShoppingListCommand.builder()
-                    .shoppingListId(listId)
-                    .finalAmount(50.0)
-                    .userId(userId)
-                    .build();
-
-            ShoppingListSummary expected = makeShoppingListSummary(listId, userId, List.of(sharedId));
-
-            when(delegate.completeShoppingList(command)).thenReturn(expected);
-
-            ShoppingListSummary result = service.completeShoppingList(command);
-
-            assertThat(result).isSameAs(expected);
-            ArgumentCaptor<ShoppingListEventPayload> captor = ArgumentCaptor.forClass(ShoppingListEventPayload.class);
-            verify(shoppingListEventPublisher, times(1)).publish(eq(sharedId), captor.capture());
-            ShoppingListEventPayload payload = captor.getValue();
-            assertThat(payload.action()).isEqualTo(EventAction.SHOPPING_LIST_COMPLETED);
-            assertThat(payload.userId()).isEqualTo(userId.toString());
-        }
-
-        @Test
-        void givenListWithoutSharedUsers_shouldDelegateWithoutPublishingEvent() {
-            UUID userId = UUID.randomUUID();
-            UUID listId = UUID.randomUUID();
-            CompleteShoppingListCommand command = CompleteShoppingListCommand.builder()
-                    .shoppingListId(listId)
-                    .finalAmount(50.0)
-                    .userId(userId)
-                    .build();
-
-            ShoppingListSummary expected = makeShoppingListSummary(listId, userId, List.of());
-
-            when(delegate.completeShoppingList(command)).thenReturn(expected);
-
-            ShoppingListSummary result = service.completeShoppingList(command);
 
             assertThat(result).isSameAs(expected);
             verify(shoppingListEventPublisher, never()).publish(any(), any());

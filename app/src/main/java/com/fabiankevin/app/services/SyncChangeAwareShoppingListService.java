@@ -3,7 +3,6 @@ package com.fabiankevin.app.services;
 import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.models.shopping_list.ShoppingItemSummary;
 import com.fabiankevin.app.models.shopping_list.ShoppingListSummary;
-import com.fabiankevin.app.services.shopping_list.commands.CompleteShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingItemCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.DeleteShoppingItemCommand;
@@ -43,13 +42,6 @@ public class SyncChangeAwareShoppingListService implements ShoppingListService {
     public ShoppingListSummary createShoppingList(CreateShoppingListCommand command) {
         ShoppingListSummary result = delegate.createShoppingList(command);
         registerCreateChange(result, command.userId());
-        return result;
-    }
-
-    @Override
-    public ShoppingListSummary completeShoppingList(CompleteShoppingListCommand command) {
-        ShoppingListSummary result = delegate.completeShoppingList(command);
-        registerUpdateChange(result, command.userId());
         return result;
     }
 

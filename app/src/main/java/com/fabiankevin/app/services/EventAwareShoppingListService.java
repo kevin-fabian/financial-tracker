@@ -4,7 +4,6 @@ import com.fabiankevin.app.events.EventPublisher;
 import com.fabiankevin.app.events.dtos.ShoppingListEventPayload;
 import com.fabiankevin.app.models.enums.EventAction;
 import com.fabiankevin.app.models.shopping_list.ShoppingListSummary;
-import com.fabiankevin.app.services.shopping_list.commands.CompleteShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingItemCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.DeleteShoppingItemCommand;
@@ -41,14 +40,6 @@ public class EventAwareShoppingListService implements ShoppingListService {
     public ShoppingListSummary createShoppingList(CreateShoppingListCommand command) {
         ShoppingListSummary result = delegate.createShoppingList(command);
         publishEvents(result, EventAction.SHOPPING_LIST_CREATED, command.userId().toString());
-        return result;
-    }
-
-    @Override
-    @Transactional
-    public ShoppingListSummary completeShoppingList(CompleteShoppingListCommand command) {
-        ShoppingListSummary result = delegate.completeShoppingList(command);
-        publishEvents(result, EventAction.SHOPPING_LIST_COMPLETED, command.userId().toString());
         return result;
     }
 

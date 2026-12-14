@@ -3,7 +3,6 @@ package com.fabiankevin.app.web.controllers;
 import com.fabiankevin.app.services.ShoppingListService;
 import com.fabiankevin.app.services.shopping_list.commands.DeleteShoppingItemCommand;
 import com.fabiankevin.app.services.shopping_list.commands.DeleteShoppingListCommand;
-import com.fabiankevin.app.web.controllers.dtos.shopping_list.CompleteShoppingListRequest;
 import com.fabiankevin.app.web.controllers.dtos.shopping_list.CreateShoppingItemRequest;
 import com.fabiankevin.app.web.controllers.dtos.shopping_list.CreateShoppingListRequest;
 import com.fabiankevin.app.web.controllers.dtos.shopping_list.PatchShoppingItemRequest;
@@ -80,30 +79,6 @@ public class ShoppingListController {
             JwtAuthenticationToken jwtAuthenticationToken) {
         UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
         return ShoppingListSummaryResponse.from(shoppingListService.createShoppingList(request.toCommand(userId)));
-    }
-
-    @Operation(
-            summary = "Complete a shopping list",
-            description = "Marks the specified shopping list as completed with the final amount.",
-            responses = {
-                    @ApiResponse(responseCode = "200", description = "OK - Shopping list completed successfully",
-                            content = @Content(schema = @Schema(implementation = ShoppingListSummaryResponse.class))),
-                    @ApiResponse(responseCode = "400", description = "Bad Request - Invalid input",
-                            content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-                    @ApiResponse(responseCode = "404", description = "Not Found - Shopping list not found",
-                            content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-                    @ApiResponse(responseCode = "500", description = "Internal Server Error - Service failure",
-                            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
-            }
-    )
-    @PostMapping("/{id}/complete")
-    public ShoppingListSummaryResponse completeShoppingList(
-            @PathVariable UUID id,
-            @Valid @RequestBody CompleteShoppingListRequest request,
-            JwtAuthenticationToken jwtAuthenticationToken
-    ) {
-        UUID userId = JwtTokenUtil.getUserId(jwtAuthenticationToken);
-        return ShoppingListSummaryResponse.from(shoppingListService.completeShoppingList(request.toCommand(id, userId)));
     }
 
     @Operation(

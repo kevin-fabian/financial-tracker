@@ -4,10 +4,8 @@ import com.fabiankevin.app.categories.domain.exceptions.CategoryNotFoundExceptio
 import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.domain.repositories.CategoryRepository;
 import com.fabiankevin.app.clients.UserClient;
-import com.fabiankevin.app.exceptions.EmptyShoppingListException;
 import com.fabiankevin.app.exceptions.ShoppingItemNotFoundException;
 import com.fabiankevin.app.exceptions.ShoppingListNotFoundException;
-import com.fabiankevin.app.exceptions.UnpurchasedItemsException;
 import com.fabiankevin.app.exceptions.party.ForbiddenException;
 import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.enums.ShoppingListStatus;
@@ -17,7 +15,6 @@ import com.fabiankevin.app.models.shopping_list.ShoppingList;
 import com.fabiankevin.app.models.shopping_list.ShoppingListSummary;
 import com.fabiankevin.app.persistence.ShoppingItemRepository;
 import com.fabiankevin.app.persistence.ShoppingListRepository;
-import com.fabiankevin.app.services.shopping_list.commands.CompleteShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingItemCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.DeleteShoppingItemCommand;
@@ -78,35 +75,6 @@ public class DefaultShoppingListService implements ShoppingListService {
 
     @Transactional
     @Override
-    public ShoppingListSummary completeShoppingList(CompleteShoppingListCommand command) {
-        ShoppingList existing = shoppingListRepository.findById(command.shoppingListId())
-                .orElseThrow(ShoppingListNotFoundException::new);
-
-        requireAccess(existing, command.userId());
-
-        if (existing.items().isEmpty()) {
-            throw new EmptyShoppingListException();
-        }
-
-        if (!existing.hasAllItemsPurchased()) {
-            throw new UnpurchasedItemsException();
-        }
-
-        Instant now = Instant.now();
-        ShoppingList completed = existing.toBuilder()
-                .status(ShoppingListStatus.COMPLETED)
-                .finalAmount(command.finalAmount())
-                .completedAt(now)
-                .updatedAt(now)
-                .updatedByUserId(command.userId())
-                .build();
-
-        ShoppingList saved = shoppingListRepository.update(completed);
-        return toSummary(saved);
-    }
-
-    @Transactional
-    @Override
     public ShoppingListSummary updateShoppingList(UpdateShoppingListCommand command) {
         ShoppingList existing = shoppingListRepository.findById(command.shoppingListId())
                 .orElseThrow(ShoppingListNotFoundException::new);
@@ -125,6 +93,8 @@ public class DefaultShoppingListService implements ShoppingListService {
                 .name(Optional.ofNullable(command.name()).orElse(existing.name()))
                 .description(Optional.ofNullable(command.description()).orElse(existing.description()))
                 .budget(Optional.ofNullable(command.budget()).orElse(existing.budget()))
+                .finalAmount(Optional.ofNullable(command.finalAmount()).orElse(existing.finalAmount()))
+                .completedAt(Optional.ofNullable(command.completedAt()).orElse(existing.completedAt()))
                 .category(category)
                 .updatedAt(Instant.now())
                 .updatedByUserId(command.userId())
