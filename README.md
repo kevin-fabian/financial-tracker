@@ -215,17 +215,10 @@ financial-tracker/
 
 ## Build and Deployment
 
-### Local Build
+### Local Build & Docker Build 
 
 ```bash
 ./mvnw clean package -pl app
-```
-
-This produces an executable JAR at `app/target/app-0.0.1-SNAPSHOT.jar`.
-
-### Docker Build
-
-```bash
 # Build the Docker image
 docker build -t financial-tracker:0.0.1-SNAPSHOT -f app/Dockerfile .
 
