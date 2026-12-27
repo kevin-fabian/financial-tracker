@@ -5,6 +5,7 @@ import com.fabiankevin.app.models.User;
 import com.fabiankevin.app.models.budgets.Budget;
 import com.fabiankevin.app.models.budgets.BudgetPeriod;
 import com.fabiankevin.app.models.budgets.BudgetSummary;
+import com.fabiankevin.app.models.budgets.BudgetSyncPayload;
 import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.models.enums.TransactionType;
 import com.fabiankevin.app.services.commands.budgets.CreateBudgetCommand;
@@ -94,8 +95,14 @@ class SyncChangeAwareBudgetServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.BUDGETS);
             assertThat(change.entityId()).isEqualTo(budgetId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.CREATE);
-            Budget capturedBudget = jsonMapper.readValue(change.payload(), Budget.class);
-            assertThat(capturedBudget).isEqualTo(expected.budget());
+            BudgetSyncPayload capturedPayload = jsonMapper.readValue(change.payload(), BudgetSyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(budget.id());
+            assertThat(capturedPayload.userId()).isEqualTo(budget.user().id());
+            assertThat(capturedPayload.categoryId()).isEqualTo(budget.category().id());
+            assertThat(capturedPayload.period()).isEqualTo(budget.period());
+            assertThat(capturedPayload.allocated()).isEqualTo(budget.allocated());
+            assertThat(capturedPayload.createdAt()).isEqualTo(budget.createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(budget.updatedAt());
         }
 
         @Test
@@ -145,8 +152,14 @@ class SyncChangeAwareBudgetServiceTest {
             assertThat(result).isSameAs(expected);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            Budget capturedBudget = jsonMapper.readValue(captor.getValue().payload(), Budget.class);
-            assertThat(capturedBudget).isEqualTo(expected.budget());
+            BudgetSyncPayload capturedPayload = jsonMapper.readValue(captor.getValue().payload(), BudgetSyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(budget.id());
+            assertThat(capturedPayload.userId()).isEqualTo(budget.user().id());
+            assertThat(capturedPayload.categoryId()).isEqualTo(budget.category().id());
+            assertThat(capturedPayload.period()).isEqualTo(budget.period());
+            assertThat(capturedPayload.allocated()).isEqualTo(budget.allocated());
+            assertThat(capturedPayload.createdAt()).isEqualTo(budget.createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(budget.updatedAt());
         }
     }
 
@@ -206,8 +219,14 @@ class SyncChangeAwareBudgetServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.BUDGETS);
             assertThat(change.entityId()).isEqualTo(budgetId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.UPDATE);
-            Budget capturedBudget = jsonMapper.readValue(captor.getValue().payload(), Budget.class);
-            assertThat(capturedBudget).isEqualTo(expected.budget());
+            BudgetSyncPayload capturedPayload = jsonMapper.readValue(captor.getValue().payload(), BudgetSyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(budget.id());
+            assertThat(capturedPayload.userId()).isEqualTo(budget.user().id());
+            assertThat(capturedPayload.categoryId()).isEqualTo(budget.category().id());
+            assertThat(capturedPayload.period()).isEqualTo(budget.period());
+            assertThat(capturedPayload.allocated()).isEqualTo(budget.allocated());
+            assertThat(capturedPayload.createdAt()).isEqualTo(budget.createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(budget.updatedAt());
         }
 
         @Test
@@ -258,8 +277,14 @@ class SyncChangeAwareBudgetServiceTest {
             assertThat(result).isSameAs(expected);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            Budget capturedBudget = jsonMapper.readValue(captor.getValue().payload(), Budget.class);
-            assertThat(capturedBudget).isEqualTo(expected.budget());
+            BudgetSyncPayload capturedPayload = jsonMapper.readValue(captor.getValue().payload(), BudgetSyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(budget.id());
+            assertThat(capturedPayload.userId()).isEqualTo(budget.user().id());
+            assertThat(capturedPayload.categoryId()).isEqualTo(budget.category().id());
+            assertThat(capturedPayload.period()).isEqualTo(budget.period());
+            assertThat(capturedPayload.allocated()).isEqualTo(budget.allocated());
+            assertThat(capturedPayload.createdAt()).isEqualTo(budget.createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(budget.updatedAt());
         }
     }
 
@@ -394,8 +419,14 @@ class SyncChangeAwareBudgetServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.BUDGETS);
             assertThat(change.entityId()).isEqualTo(id);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.DELETE);
-            Budget capturedBudget = jsonMapper.readValue(change.payload(), Budget.class);
-            assertThat(capturedBudget).isEqualTo(budget);
+            BudgetSyncPayload capturedPayload = jsonMapper.readValue(change.payload(), BudgetSyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(budget.id());
+            assertThat(capturedPayload.userId()).isEqualTo(budget.user().id());
+            assertThat(capturedPayload.categoryId()).isEqualTo(budget.category().id());
+            assertThat(capturedPayload.period()).isEqualTo(budget.period());
+            assertThat(capturedPayload.allocated()).isEqualTo(budget.allocated());
+            assertThat(capturedPayload.createdAt()).isEqualTo(budget.createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(budget.updatedAt());
         }
 
         @Test

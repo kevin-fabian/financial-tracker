@@ -2,6 +2,7 @@ package com.fabiankevin.app.categories.domain.services;
 
 import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.domain.models.CategorySummary;
+import com.fabiankevin.app.categories.domain.models.CategorySyncPayload;
 import com.fabiankevin.app.models.Page;
 import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.models.enums.TransactionType;
@@ -45,7 +46,7 @@ public class SyncChangeAwareCategoryService implements CategoryService {
                 .entityType(EntityType.CATEGORIES)
                 .entityId(result.id())
                 .operation(SyncChangeOperationType.CREATE)
-                .payload(jsonMapper.writeValueAsString(result))
+                .payload(jsonMapper.writeValueAsString(CategorySyncPayload.from(result)))
                 .build());
         return result;
     }
@@ -63,7 +64,7 @@ public class SyncChangeAwareCategoryService implements CategoryService {
                 .entityType(EntityType.CATEGORIES)
                 .entityId(result.category().id())
                 .operation(SyncChangeOperationType.UPDATE)
-                .payload(jsonMapper.writeValueAsString(result.category()))
+                .payload(jsonMapper.writeValueAsString(CategorySyncPayload.from(result.category())))
                 .build());
         return result;
     }
@@ -82,7 +83,7 @@ public class SyncChangeAwareCategoryService implements CategoryService {
                 .entityType(EntityType.CATEGORIES)
                 .entityId(id)
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(existing.category()))
+                .payload(jsonMapper.writeValueAsString(CategorySyncPayload.from(existing.category())))
                 .build());
     }
 

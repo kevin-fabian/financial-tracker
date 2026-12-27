@@ -3,6 +3,7 @@ package com.fabiankevin.app.services;
 import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransaction;
 import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionSummary;
+import com.fabiankevin.app.models.recurring_transactions.RecurringTransactionSyncPayload;
 import com.fabiankevin.app.services.recurring_transactions.commands.CreateRecurringTransactionCommand;
 import com.fabiankevin.app.services.recurring_transactions.commands.UpdateRecurringTransactionCommand;
 import com.fabiankevin.app.sync_devices.domain.models.SyncChangeOperationType;
@@ -40,7 +41,7 @@ public class SyncChangeAwareRecurringTransactionService implements RecurringTran
                 .entityType(EntityType.RECURRING_TRANSACTIONS)
                 .entityId(result.recurringTransaction().id())
                 .operation(SyncChangeOperationType.CREATE)
-                .payload(jsonMapper.writeValueAsString(result.recurringTransaction()))
+                .payload(jsonMapper.writeValueAsString(RecurringTransactionSyncPayload.from(result.recurringTransaction())))
                 .build());
         return result;
     }
@@ -55,7 +56,7 @@ public class SyncChangeAwareRecurringTransactionService implements RecurringTran
                 .entityType(EntityType.RECURRING_TRANSACTIONS)
                 .entityId(result.recurringTransaction().id())
                 .operation(SyncChangeOperationType.UPDATE)
-                .payload(jsonMapper.writeValueAsString(result.recurringTransaction()))
+                .payload(jsonMapper.writeValueAsString(RecurringTransactionSyncPayload.from(result.recurringTransaction())))
                 .build());
         return result;
     }
@@ -74,7 +75,7 @@ public class SyncChangeAwareRecurringTransactionService implements RecurringTran
                 .entityType(EntityType.RECURRING_TRANSACTIONS)
                 .entityId(id)
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(deletedRecurringTransaction))
+                .payload(jsonMapper.writeValueAsString(RecurringTransactionSyncPayload.from(deletedRecurringTransaction)))
                 .build());
         return deletedRecurringTransaction;
     }

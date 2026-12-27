@@ -3,6 +3,7 @@ package com.fabiankevin.app.services;
 import com.fabiankevin.app.models.Page;
 import com.fabiankevin.app.models.SummarySeries;
 import com.fabiankevin.app.models.Transaction;
+import com.fabiankevin.app.models.TransactionSyncPayload;
 import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.models.enums.TransactionType;
 import com.fabiankevin.app.services.commands.AddTransactionCommand;
@@ -53,7 +54,7 @@ public class SyncChangeAwareTransactionService implements TransactionService {
                 .entityType(EntityType.TRANSACTIONS)
                 .entityId(result.id())
                 .operation(SyncChangeOperationType.CREATE)
-                .payload(jsonMapper.writeValueAsString(result))
+                .payload(jsonMapper.writeValueAsString(TransactionSyncPayload.from(result)))
                 .build());
         return result;
     }
@@ -78,7 +79,7 @@ public class SyncChangeAwareTransactionService implements TransactionService {
                 .entityType(EntityType.TRANSACTIONS)
                 .entityId(result.id())
                 .operation(SyncChangeOperationType.UPDATE)
-                .payload(jsonMapper.writeValueAsString(result))
+                .payload(jsonMapper.writeValueAsString(TransactionSyncPayload.from(result)))
                 .build());
         return result;
     }
@@ -92,7 +93,7 @@ public class SyncChangeAwareTransactionService implements TransactionService {
                 .entityType(EntityType.TRANSACTIONS)
                 .entityId(result.id())
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(result))
+                .payload(jsonMapper.writeValueAsString(TransactionSyncPayload.from(result)))
                 .build());
         return result;
     }

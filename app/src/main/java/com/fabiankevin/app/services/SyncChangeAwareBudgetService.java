@@ -2,6 +2,7 @@ package com.fabiankevin.app.services;
 
 import com.fabiankevin.app.models.budgets.Budget;
 import com.fabiankevin.app.models.budgets.BudgetSummary;
+import com.fabiankevin.app.models.budgets.BudgetSyncPayload;
 import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.services.commands.budgets.CreateBudgetCommand;
 import com.fabiankevin.app.services.commands.budgets.PatchBudgetCommand;
@@ -44,7 +45,7 @@ public class SyncChangeAwareBudgetService implements BudgetService {
                 .entityType(EntityType.BUDGETS)
                 .entityId(result.budget().id())
                 .operation(SyncChangeOperationType.CREATE)
-                .payload(jsonMapper.writeValueAsString(result.toModel()))
+                .payload(jsonMapper.writeValueAsString(BudgetSyncPayload.from(result.toModel())))
                 .build());
         return result;
     }
@@ -63,7 +64,7 @@ public class SyncChangeAwareBudgetService implements BudgetService {
                 .entityType(EntityType.BUDGETS)
                 .entityId(result.budget().id())
                 .operation(SyncChangeOperationType.UPDATE)
-                .payload(jsonMapper.writeValueAsString(result.toModel()))
+                .payload(jsonMapper.writeValueAsString(BudgetSyncPayload.from(result.toModel())))
                 .build());
         return result;
     }
@@ -77,7 +78,7 @@ public class SyncChangeAwareBudgetService implements BudgetService {
                 .entityType(EntityType.BUDGETS)
                 .entityId(id)
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(deletedBudget))
+                .payload(jsonMapper.writeValueAsString(BudgetSyncPayload.from(deletedBudget)))
                 .build());
         return deletedBudget;
     }

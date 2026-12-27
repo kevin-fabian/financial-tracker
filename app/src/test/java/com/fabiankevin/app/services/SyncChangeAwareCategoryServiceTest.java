@@ -2,6 +2,7 @@ package com.fabiankevin.app.services;
 
 import com.fabiankevin.app.categories.domain.models.Category;
 import com.fabiankevin.app.categories.domain.models.CategorySummary;
+import com.fabiankevin.app.categories.domain.models.CategorySyncPayload;
 import com.fabiankevin.app.categories.domain.services.CategoryService;
 import com.fabiankevin.app.categories.domain.services.SyncChangeAwareCategoryService;
 import com.fabiankevin.app.models.Page;
@@ -79,7 +80,15 @@ class SyncChangeAwareCategoryServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.CATEGORIES);
             assertThat(change.entityId()).isEqualTo(categoryId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.CREATE);
-            assertThat(change.payload()).isNotNull();
+            CategorySyncPayload capturedPayload = jsonMapper.readValue(change.payload(), CategorySyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(category.id());
+            assertThat(capturedPayload.userId()).isEqualTo(category.userId());
+            assertThat(capturedPayload.name()).isEqualTo(category.name());
+            assertThat(capturedPayload.type()).isEqualTo(category.type());
+            assertThat(capturedPayload.icon()).isEqualTo(category.icon());
+            assertThat(capturedPayload.active()).isEqualTo(category.active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(category.createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(category.updatedAt());
         }
 
         @Test
@@ -113,9 +122,15 @@ class SyncChangeAwareCategoryServiceTest {
             assertThat(result).isSameAs(category);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            String payload = captor.getValue().payload();
-            assertThat(payload).contains("\"name\":\"Savings\"");
-            assertThat(payload).contains("\"icon\":\"💰\"");
+            CategorySyncPayload capturedPayload = jsonMapper.readValue(captor.getValue().payload(), CategorySyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(category.id());
+            assertThat(capturedPayload.userId()).isEqualTo(category.userId());
+            assertThat(capturedPayload.name()).isEqualTo(category.name());
+            assertThat(capturedPayload.type()).isEqualTo(category.type());
+            assertThat(capturedPayload.icon()).isEqualTo(category.icon());
+            assertThat(capturedPayload.active()).isEqualTo(category.active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(category.createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(category.updatedAt());
         }
     }
 
@@ -165,7 +180,15 @@ class SyncChangeAwareCategoryServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.CATEGORIES);
             assertThat(change.entityId()).isEqualTo(categoryId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.UPDATE);
-            assertThat(change.payload()).isNotNull();
+            CategorySyncPayload capturedPayload = jsonMapper.readValue(change.payload(), CategorySyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(category.id());
+            assertThat(capturedPayload.userId()).isEqualTo(category.userId());
+            assertThat(capturedPayload.name()).isEqualTo(category.name());
+            assertThat(capturedPayload.type()).isEqualTo(category.type());
+            assertThat(capturedPayload.icon()).isEqualTo(category.icon());
+            assertThat(capturedPayload.active()).isEqualTo(category.active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(category.createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(category.updatedAt());
         }
 
         @Test
@@ -206,9 +229,15 @@ class SyncChangeAwareCategoryServiceTest {
             assertThat(result).isSameAs(expected);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            String payload = captor.getValue().payload();
-            assertThat(payload).contains("\"name\":\"Entertainment\"");
-            assertThat(payload).contains("\"icon\":\"🎬\"");
+            CategorySyncPayload capturedPayload = jsonMapper.readValue(captor.getValue().payload(), CategorySyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(category.id());
+            assertThat(capturedPayload.userId()).isEqualTo(category.userId());
+            assertThat(capturedPayload.name()).isEqualTo(category.name());
+            assertThat(capturedPayload.type()).isEqualTo(category.type());
+            assertThat(capturedPayload.icon()).isEqualTo(category.icon());
+            assertThat(capturedPayload.active()).isEqualTo(category.active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(category.createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(category.updatedAt());
         }
     }
 
@@ -252,7 +281,15 @@ class SyncChangeAwareCategoryServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.CATEGORIES);
             assertThat(change.entityId()).isEqualTo(categoryId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.DELETE);
-            assertThat(change.payload()).isNotNull();
+            CategorySyncPayload capturedPayload = jsonMapper.readValue(change.payload(), CategorySyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(category.id());
+            assertThat(capturedPayload.userId()).isEqualTo(category.userId());
+            assertThat(capturedPayload.name()).isEqualTo(category.name());
+            assertThat(capturedPayload.type()).isEqualTo(category.type());
+            assertThat(capturedPayload.icon()).isEqualTo(category.icon());
+            assertThat(capturedPayload.active()).isEqualTo(category.active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(category.createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(category.updatedAt());
         }
 
         @Test
@@ -285,9 +322,15 @@ class SyncChangeAwareCategoryServiceTest {
 
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            String payload = captor.getValue().payload();
-            assertThat(payload).contains("\"name\":\"Utilities\"");
-            assertThat(payload).contains("\"icon\":\"⚡\"");
+            CategorySyncPayload capturedPayload = jsonMapper.readValue(captor.getValue().payload(), CategorySyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(category.id());
+            assertThat(capturedPayload.userId()).isEqualTo(category.userId());
+            assertThat(capturedPayload.name()).isEqualTo(category.name());
+            assertThat(capturedPayload.type()).isEqualTo(category.type());
+            assertThat(capturedPayload.icon()).isEqualTo(category.icon());
+            assertThat(capturedPayload.active()).isEqualTo(category.active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(category.createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(category.updatedAt());
         }
     }
 

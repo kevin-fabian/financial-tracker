@@ -1,6 +1,7 @@
 package com.fabiankevin.app.accounts.domain.services;
 
 import com.fabiankevin.app.accounts.domain.models.AccountSummary;
+import com.fabiankevin.app.accounts.domain.models.AccountSyncPayload;
 import com.fabiankevin.app.accounts.domain.services.commands.CreateAccountCommand;
 import com.fabiankevin.app.accounts.domain.services.commands.PatchAccountCommand;
 import com.fabiankevin.app.models.Page;
@@ -44,7 +45,7 @@ public class SyncChangeAwareAccountService implements AccountService {
                 .entityType(EntityType.ACCOUNTS)
                 .entityId(result.account().id())
                 .operation(SyncChangeOperationType.CREATE)
-                .payload(jsonMapper.writeValueAsString(result.account()))
+                .payload(jsonMapper.writeValueAsString(AccountSyncPayload.from(result.account())))
                 .build());
         return result;
     }
@@ -62,7 +63,7 @@ public class SyncChangeAwareAccountService implements AccountService {
                 .entityType(EntityType.ACCOUNTS)
                 .entityId(result.account().id())
                 .operation(SyncChangeOperationType.UPDATE)
-                .payload(jsonMapper.writeValueAsString(result.account()))
+                .payload(jsonMapper.writeValueAsString(AccountSyncPayload.from(result.account())))
                 .build());
         return result;
     }
@@ -81,7 +82,7 @@ public class SyncChangeAwareAccountService implements AccountService {
                 .entityType(EntityType.ACCOUNTS)
                 .entityId(id)
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(jsonMapper.writeValueAsString(existing.account()))
+                .payload(jsonMapper.writeValueAsString(AccountSyncPayload.from(existing.account())))
                 .build());
     }
 

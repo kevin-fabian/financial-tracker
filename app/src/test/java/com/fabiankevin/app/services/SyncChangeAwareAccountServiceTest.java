@@ -2,6 +2,7 @@ package com.fabiankevin.app.services;
 
 import com.fabiankevin.app.accounts.domain.models.Account;
 import com.fabiankevin.app.accounts.domain.models.AccountSummary;
+import com.fabiankevin.app.accounts.domain.models.AccountSyncPayload;
 import com.fabiankevin.app.accounts.domain.models.AccountType;
 import com.fabiankevin.app.accounts.domain.services.AccountService;
 import com.fabiankevin.app.accounts.domain.services.SyncChangeAwareAccountService;
@@ -82,8 +83,15 @@ class SyncChangeAwareAccountServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.ACCOUNTS);
             assertThat(change.entityId()).isEqualTo(accountId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.CREATE);
-            Account capturedAccount = jsonMapper.readValue(change.payload(), Account.class);
-            assertThat(capturedAccount).isEqualTo(expected.account());
+            AccountSyncPayload capturedPayload = jsonMapper.readValue(change.payload(), AccountSyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(expected.account().id());
+            assertThat(capturedPayload.userId()).isEqualTo(expected.account().user().id());
+            assertThat(capturedPayload.name()).isEqualTo(expected.account().name());
+            assertThat(capturedPayload.currency()).isEqualTo(expected.account().currency());
+            assertThat(capturedPayload.type()).isEqualTo(expected.account().type());
+            assertThat(capturedPayload.active()).isEqualTo(expected.account().active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(expected.account().createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(expected.account().updatedAt());
             verify(delegate, never()).getAccountById(any(), any());
         }
 
@@ -121,8 +129,15 @@ class SyncChangeAwareAccountServiceTest {
             assertThat(result).isSameAs(expected);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            Account capturedAccount = jsonMapper.readValue(captor.getValue().payload(), Account.class);
-            assertThat(capturedAccount).isEqualTo(expected.account());
+            AccountSyncPayload capturedPayload = jsonMapper.readValue(captor.getValue().payload(), AccountSyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(expected.account().id());
+            assertThat(capturedPayload.userId()).isEqualTo(expected.account().user().id());
+            assertThat(capturedPayload.name()).isEqualTo(expected.account().name());
+            assertThat(capturedPayload.currency()).isEqualTo(expected.account().currency());
+            assertThat(capturedPayload.type()).isEqualTo(expected.account().type());
+            assertThat(capturedPayload.active()).isEqualTo(expected.account().active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(expected.account().createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(expected.account().updatedAt());
         }
     }
 
@@ -163,8 +178,15 @@ class SyncChangeAwareAccountServiceTest {
             assertThat(result).isSameAs(expected);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            Account capturedAccount = jsonMapper.readValue(captor.getValue().payload(), Account.class);
-            assertThat(capturedAccount).isEqualTo(expected.account());
+            AccountSyncPayload capturedPayload = jsonMapper.readValue(captor.getValue().payload(), AccountSyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(expected.account().id());
+            assertThat(capturedPayload.userId()).isEqualTo(expected.account().user().id());
+            assertThat(capturedPayload.name()).isEqualTo(expected.account().name());
+            assertThat(capturedPayload.currency()).isEqualTo(expected.account().currency());
+            assertThat(capturedPayload.type()).isEqualTo(expected.account().type());
+            assertThat(capturedPayload.active()).isEqualTo(expected.account().active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(expected.account().createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(expected.account().updatedAt());
         }
 
         @Test
@@ -201,8 +223,15 @@ class SyncChangeAwareAccountServiceTest {
             assertThat(result).isSameAs(expected);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            Account capturedAccount = jsonMapper.readValue(captor.getValue().payload(), Account.class);
-            assertThat(capturedAccount).isEqualTo(expected.account());
+            AccountSyncPayload capturedPayload = jsonMapper.readValue(captor.getValue().payload(), AccountSyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(expected.account().id());
+            assertThat(capturedPayload.userId()).isEqualTo(expected.account().user().id());
+            assertThat(capturedPayload.name()).isEqualTo(expected.account().name());
+            assertThat(capturedPayload.currency()).isEqualTo(expected.account().currency());
+            assertThat(capturedPayload.type()).isEqualTo(expected.account().type());
+            assertThat(capturedPayload.active()).isEqualTo(expected.account().active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(expected.account().createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(expected.account().updatedAt());
         }
     }
 
@@ -242,8 +271,15 @@ class SyncChangeAwareAccountServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.ACCOUNTS);
             assertThat(change.entityId()).isEqualTo(accountId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.DELETE);
-            Account capturedAccount = jsonMapper.readValue(change.payload(), Account.class);
-            assertThat(capturedAccount).isEqualTo(existing.account());
+            AccountSyncPayload capturedPayload = jsonMapper.readValue(change.payload(), AccountSyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(existing.account().id());
+            assertThat(capturedPayload.userId()).isEqualTo(existing.account().user().id());
+            assertThat(capturedPayload.name()).isEqualTo(existing.account().name());
+            assertThat(capturedPayload.currency()).isEqualTo(existing.account().currency());
+            assertThat(capturedPayload.type()).isEqualTo(existing.account().type());
+            assertThat(capturedPayload.active()).isEqualTo(existing.account().active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(existing.account().createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(existing.account().updatedAt());
         }
 
         @Test
@@ -272,8 +308,15 @@ class SyncChangeAwareAccountServiceTest {
 
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            Account capturedAccount = jsonMapper.readValue(captor.getValue().payload(), Account.class);
-            assertThat(capturedAccount).isEqualTo(existing.account());
+            AccountSyncPayload capturedPayload = jsonMapper.readValue(captor.getValue().payload(), AccountSyncPayload.class);
+            assertThat(capturedPayload.id()).isEqualTo(existing.account().id());
+            assertThat(capturedPayload.userId()).isEqualTo(existing.account().user().id());
+            assertThat(capturedPayload.name()).isEqualTo(existing.account().name());
+            assertThat(capturedPayload.currency()).isEqualTo(existing.account().currency());
+            assertThat(capturedPayload.type()).isEqualTo(existing.account().type());
+            assertThat(capturedPayload.active()).isEqualTo(existing.account().active());
+            assertThat(capturedPayload.createdAt()).isEqualTo(existing.account().createdAt());
+            assertThat(capturedPayload.updatedAt()).isEqualTo(existing.account().updatedAt());
         }
     }
 

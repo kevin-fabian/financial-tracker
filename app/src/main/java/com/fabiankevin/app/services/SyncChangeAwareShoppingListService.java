@@ -2,7 +2,9 @@ package com.fabiankevin.app.services;
 
 import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.models.shopping_list.ShoppingItemSummary;
+import com.fabiankevin.app.models.shopping_list.ShoppingItemSyncPayload;
 import com.fabiankevin.app.models.shopping_list.ShoppingListSummary;
+import com.fabiankevin.app.models.shopping_list.ShoppingListSyncPayload;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingItemCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingListCommand;
 import com.fabiankevin.app.services.shopping_list.commands.DeleteShoppingItemCommand;
@@ -98,7 +100,7 @@ public class SyncChangeAwareShoppingListService implements ShoppingListService {
                 .entityType(EntityType.SHOPPING_LISTS)
                 .entityId(summary.id())
                 .operation(SyncChangeOperationType.CREATE)
-                .payload(toJson(summary.toModel()))
+                .payload(toJson(ShoppingListSyncPayload.from(summary.toModel())))
                 .build());
     }
 
@@ -108,7 +110,7 @@ public class SyncChangeAwareShoppingListService implements ShoppingListService {
                 .entityType(EntityType.SHOPPING_LISTS)
                 .entityId(summary.id())
                 .operation(SyncChangeOperationType.UPDATE)
-                .payload(toJson(summary.toModel()))
+                .payload(toJson(ShoppingListSyncPayload.from(summary.toModel())))
                 .build());
     }
 
@@ -118,7 +120,7 @@ public class SyncChangeAwareShoppingListService implements ShoppingListService {
                 .entityType(EntityType.SHOPPING_LISTS)
                 .entityId(summary.id())
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(toJson(summary.toModel()))
+                .payload(toJson(ShoppingListSyncPayload.from(summary.toModel())))
                 .build());
     }
 
@@ -128,7 +130,7 @@ public class SyncChangeAwareShoppingListService implements ShoppingListService {
                 .entityType(EntityType.SHOPPING_LIST_ITEMS)
                 .entityId(shoppingListId)
                 .operation(SyncChangeOperationType.CREATE)
-                .payload(toJson(summary.toModel()))
+                .payload(toJson(ShoppingItemSyncPayload.from(summary.toModel(), shoppingListId)))
                 .build());
     }
 
@@ -138,7 +140,7 @@ public class SyncChangeAwareShoppingListService implements ShoppingListService {
                 .entityType(EntityType.SHOPPING_LIST_ITEMS)
                 .entityId(summary.id())
                 .operation(SyncChangeOperationType.UPDATE)
-                .payload(toJson(summary.toModel()))
+                .payload(toJson(ShoppingItemSyncPayload.from(summary.toModel(), null)))
                 .build());
     }
 
@@ -148,7 +150,7 @@ public class SyncChangeAwareShoppingListService implements ShoppingListService {
                 .entityType(EntityType.SHOPPING_LIST_ITEMS)
                 .entityId(summary.id())
                 .operation(SyncChangeOperationType.DELETE)
-                .payload(toJson(summary.toModel()))
+                .payload(toJson(ShoppingItemSyncPayload.from(summary.toModel(), null)))
                 .build());
     }
 
