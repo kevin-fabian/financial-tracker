@@ -156,7 +156,40 @@ The application starts on port **8050** with the `local-pg` profile (PostgreSQL)
 | Command | Description |
 |---|---|
 | `export $(grep -v '^#' .env.local \| xargs)` | Load environment variables |
-| `docker compose -f ./docker-compose/docker-compose-app.yaml up --force-recreate financial-tracker` | Deploy the application via Docker Compose |
+| `docker compose -f ./docker-compose/docker-compose.yaml up --force-recreate financial-tracker` | Deploy the application via Docker Compose |
+
+### Deployment Script
+
+The `deploy.sh` script automates building and deploying the application via Docker Compose.
+
+**Usage:**
+
+```bash
+# Deploy with local environment (default)
+./deploy.sh
+
+# Deploy with production environment
+./deploy.sh --env=prod
+
+# Skip build and deploy with production environment
+./deploy.sh --skip-build --env=prod
+
+```
+
+**Options:**
+
+| Option | Description |
+|---|---|
+| `--skip-build` | Skip `mvn clean package` and reuse existing JAR |
+| `--env <environment>` | Environment to use (`local`, `prod`). Default: `local` |
+| `-h, --help` | Show help message |
+
+**Environment Files:**
+
+- `.env.local` — Local development environment variables
+- `.env.prod` — Production environment variables
+
+The script loads the appropriate environment file based on the `--env` argument and deploys using `docker-compose/docker-compose.yaml`.
 
 ## Project Structure
 

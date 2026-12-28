@@ -5,6 +5,7 @@ target/
 
 ### Environment ###
 .env.local
+.env.prod
 
 ### STS ###
 .apt_generated
