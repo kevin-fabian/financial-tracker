@@ -7,6 +7,8 @@ spring:
   profiles:
     active:
       - local-pg
+  liquibase:
+    change-log: classpath:db/db.changelog.master.yml
   jpa:
     properties:
       hibernate:

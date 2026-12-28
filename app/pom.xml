@@ -55,6 +55,10 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-liquibase</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -135,8 +139,8 @@
                             <verbose>false</verbose>
                             <driver>${db.driver}</driver>
                             <url>${db.url}</url>
-                            <username>${db.username}</username>
-                            <password>${db.password}</password>
+                            <username>${liquibase.username}</username>
+                            <password>${liquibase.password}</password>
                             <defaultSchemaName>${db.schema}</defaultSchemaName>
                             <changelogSchemaName>${db.schema}</changelogSchemaName>
                         </configuration>

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+IMAGE_NAME="financial-tracker:0.0.1-SNAPSHOT"
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
@@ -45,8 +47,14 @@ if [ "$SKIP_BUILD" = false ]; then
     echo "ERROR: Build failed. Aborting deployment."
     exit 1
   fi
+
+  echo "==> Building Docker image (${IMAGE_NAME})..."
+  if ! docker build -t "$IMAGE_NAME" -f app/Dockerfile .; then
+    echo "ERROR: Docker build failed. Aborting deployment."
+    exit 1
+  fi
 else
-  echo "==> Skipping build (--skip-build), reusing existing JAR."
+  echo "==> Skipping build (--skip-build), reusing existing JAR and Docker image."
 fi
 
 # --- 2. Load environment variables and deploy ---
