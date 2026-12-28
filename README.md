@@ -224,7 +224,7 @@ docker build -t financial-tracker:0.0.1-SNAPSHOT -f app/Dockerfile .
 
 # Deploy using Docker Compose
 export $(grep -v '^#' .env.local | xargs)
-docker compose -f ./docker-compose/docker-compose-app.yaml up --force-recreate financial-tracker
+docker compose -f ./docker-compose/docker-compose.yaml up --force-recreate financial-tracker
 ```
 
 The Dockerfile uses a multi-stage build with `eclipse-temurin:25-jre` as the runtime base. The container runs as a non-root user (UID 10001) with a read-only filesystem and `no-new-privileges` security option.

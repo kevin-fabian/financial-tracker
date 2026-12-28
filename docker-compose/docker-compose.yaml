@@ -1,40 +1,32 @@
-#add postgres database
-
 services:
-  postgres:
-    image: postgres:17-alpine
-    container_name: postgres
+  financial-tracker:
+    build:
+      context: ..
+      dockerfile: app/Dockerfile
+      target: jvm-runtime
+    image: financial-tracker:0.0.1-SNAPSHOT
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: postgres
-      TZ: UTC
-    command: [ "postgres", "-c", "max_connections=1000", "-c", "shared_buffers=256MB" ]
+      SPRING_PROFILES_ACTIVE: nonprod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/financial_tracker_db
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_SCHEMA: financial_tracker_schema
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:9000/oauth2/jwks
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_IDENTITY_TOKEN_URI: http://identity-service:9000/oauth2/token
+      APP_CLIENTS_IDENTITY_SERVICE_BASE_URL: http://identity-service:9000/api
+      APP_CLIENTS_IDENTITY_SERVICE_CLIENT_ID: financial-tracker-client
+      JAVA_TOOL_OPTIONS: "-XX:+ExitOnOutOfMemoryError"
     ports:
-      - "5432:5432"
-    volumes:
-      - ./db/init:/docker-entrypoint-initdb.d
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U postgres -d postgres  " ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-    restart: unless-stopped
+      - "8050:8050"
+    mem_limit: 512M
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - savi-network
 
-  adminer:
-    image: adminer:4.8.1
-    container_name: adminer
-    environment:
-      ADMINER_DEFAULT_SERVER: postgres
-      ADMINER_DESIGN: pepa-linha
-    ports:
-      - "8880:8080"
-    depends_on:
-      - postgres
-    restart: unless-stopped
-
-volumes:
-  postgres_data:
-    name: postgres_data
+networks:
+  savi-network:
+    external: true

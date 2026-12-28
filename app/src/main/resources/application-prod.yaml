@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/financial_tracker_db
+    url: jdbc:postgresql://postgres:5432/financial_tracker_db
     driver-class-name: org.postgresql.Driver
     username: financial_tracker_apps
     password: financial_tracker_apps
@@ -13,9 +13,16 @@ spring:
     show-sql: false
   security:
     oauth2:
+      client:
+        registration:
+          financial-tracker-client:
+            client-secret: ${IDENTITY_CLIENT_SECRET}
+        provider:
+          identity:
+            token-uri: http://identity-service:9000/oauth2/token
       resourceserver:
         jwt:
-          jwk-set-uri: http://localhost:9000/oauth2/jwks
+          jwk-set-uri: http://identity-service:9000/oauth2/jwks
 
 logging:
   level:
