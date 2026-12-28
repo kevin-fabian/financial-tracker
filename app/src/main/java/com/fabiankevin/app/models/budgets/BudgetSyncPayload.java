@@ -8,7 +8,8 @@ import java.util.UUID;
 @Builder
 public record BudgetSyncPayload(
         UUID id,
-        UUID userId,
+        UUID addedByUserId,
+        UUID updatedByUserId,
         UUID categoryId,
         BudgetPeriod period,
         double allocated,
@@ -18,7 +19,8 @@ public record BudgetSyncPayload(
     public static BudgetSyncPayload from(Budget budget) {
         return BudgetSyncPayload.builder()
                 .id(budget.id())
-                .userId(budget.user().id())
+                .addedByUserId(budget.user().id())
+                .updatedByUserId(budget.updatedBy().id())
                 .categoryId(budget.category().id())
                 .period(budget.period())
                 .allocated(budget.allocated())

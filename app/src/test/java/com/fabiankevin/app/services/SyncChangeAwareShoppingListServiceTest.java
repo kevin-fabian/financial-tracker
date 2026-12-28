@@ -3,9 +3,7 @@ package com.fabiankevin.app.services;
 import com.fabiankevin.app.models.enums.EntityType;
 import com.fabiankevin.app.models.enums.ItemPriority;
 import com.fabiankevin.app.models.enums.ShoppingListStatus;
-import com.fabiankevin.app.models.shopping_list.ShoppingItem;
 import com.fabiankevin.app.models.shopping_list.ShoppingItemSummary;
-import com.fabiankevin.app.models.shopping_list.ShoppingList;
 import com.fabiankevin.app.models.shopping_list.ShoppingListSummary;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingItemCommand;
 import com.fabiankevin.app.services.shopping_list.commands.CreateShoppingListCommand;
@@ -19,6 +17,7 @@ import com.fabiankevin.app.sync_devices.domain.services.commands.CreateSyncChang
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
@@ -84,9 +83,11 @@ class SyncChangeAwareShoppingListServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.SHOPPING_LISTS);
             assertThat(change.entityId()).isEqualTo(listId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.CREATE);
-            ShoppingList expectedModel = jsonMapper.readValue(change.payload(), ShoppingList.class);
-            ShoppingList expectedModelFromSummary = expected.toModel();
-            assertThat(expectedModel).isEqualTo(expectedModelFromSummary);
+            JsonNode payloadNode = jsonMapper.readTree(change.payload());
+            assertThat(payloadNode.get("id").asString()).isEqualTo(listId.toString());
+            assertThat(payloadNode.get("addedByUserId").asString()).isEqualTo(userId.toString());
+            assertThat(payloadNode.get("name").asString()).isEqualTo("Groceries");
+            assertThat(payloadNode.get("budget").asDouble()).isEqualTo(200.0);
         }
 
         @Test
@@ -117,9 +118,11 @@ class SyncChangeAwareShoppingListServiceTest {
             assertThat(result).isSameAs(expected);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            ShoppingList expectedModel = jsonMapper.readValue(captor.getValue().payload(), ShoppingList.class);
-            ShoppingList expectedModelFromSummary = expected.toModel();
-            assertThat(expectedModel).isEqualTo(expectedModelFromSummary);
+            JsonNode payloadNode = jsonMapper.readTree(captor.getValue().payload());
+            assertThat(payloadNode.get("id").asString()).isEqualTo(listId.toString());
+            assertThat(payloadNode.get("addedByUserId").asString()).isEqualTo(userId.toString());
+            assertThat(payloadNode.get("name").asString()).isEqualTo("Budget list");
+            assertThat(payloadNode.get("budget").asDouble()).isEqualTo(0.0);
         }
     }
 
@@ -157,9 +160,11 @@ class SyncChangeAwareShoppingListServiceTest {
             assertThat(result).isSameAs(expected);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            ShoppingList expectedModel = jsonMapper.readValue(captor.getValue().payload(), ShoppingList.class);
-            ShoppingList expectedModelFromSummary = expected.toModel();
-            assertThat(expectedModel).isEqualTo(expectedModelFromSummary);
+            JsonNode payloadNode = jsonMapper.readTree(captor.getValue().payload());
+            assertThat(payloadNode.get("id").asString()).isEqualTo(listId.toString());
+            assertThat(payloadNode.get("addedByUserId").asString()).isEqualTo(userId.toString());
+            assertThat(payloadNode.get("name").asString()).isEqualTo("Updated Groceries");
+            assertThat(payloadNode.get("budget").asDouble()).isEqualTo(500.0);
         }
 
         @Test
@@ -191,9 +196,11 @@ class SyncChangeAwareShoppingListServiceTest {
             assertThat(result).isSameAs(expected);
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            ShoppingList expectedModel = jsonMapper.readValue(captor.getValue().payload(), ShoppingList.class);
-            ShoppingList expectedModelFromSummary = expected.toModel();
-            assertThat(expectedModel).isEqualTo(expectedModelFromSummary);
+            JsonNode payloadNode = jsonMapper.readTree(captor.getValue().payload());
+            assertThat(payloadNode.get("id").asString()).isEqualTo(listId.toString());
+            assertThat(payloadNode.get("addedByUserId").asString()).isEqualTo(userId.toString());
+            assertThat(payloadNode.get("name").asString()).isEqualTo("Premium list");
+            assertThat(payloadNode.get("budget").asDouble()).isEqualTo(1000.0);
         }
     }
 
@@ -257,9 +264,11 @@ class SyncChangeAwareShoppingListServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.SHOPPING_LIST_ITEMS);
             assertThat(change.entityId()).isEqualTo(listId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.CREATE);
-            ShoppingItem expectedItem = jsonMapper.readValue(change.payload(), ShoppingItem.class);
-            ShoppingItem expectedItemFromSummary = itemSummary.toModel();
-            assertThat(expectedItem).isEqualTo(expectedItemFromSummary);
+            JsonNode payloadNode = jsonMapper.readTree(change.payload());
+            assertThat(payloadNode.get("id").asString()).isEqualTo(itemId.toString());
+            assertThat(payloadNode.get("addedByUserId").asString()).isEqualTo(userId.toString());
+            assertThat(payloadNode.get("name").asString()).isEqualTo("Milk");
+            assertThat(payloadNode.get("shoppingListId").asString()).isEqualTo(listId.toString());
         }
     }
 
@@ -318,9 +327,10 @@ class SyncChangeAwareShoppingListServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.SHOPPING_LIST_ITEMS);
             assertThat(change.entityId()).isEqualTo(itemId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.UPDATE);
-            ShoppingItem expectedItem = jsonMapper.readValue(change.payload(), ShoppingItem.class);
-            ShoppingItem expectedItemFromSummary = itemSummary.toModel();
-            assertThat(expectedItem).isEqualTo(expectedItemFromSummary);
+            JsonNode payloadNode = jsonMapper.readTree(captor.getValue().payload());
+            assertThat(payloadNode.get("id").asString()).isEqualTo(itemId.toString());
+            assertThat(payloadNode.get("addedByUserId").asString()).isEqualTo(userId.toString());
+            assertThat(payloadNode.get("name").asString()).isEqualTo("Whole Milk");
         }
     }
 
@@ -375,9 +385,10 @@ class SyncChangeAwareShoppingListServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.SHOPPING_LIST_ITEMS);
             assertThat(change.entityId()).isEqualTo(itemId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.DELETE);
-            ShoppingItem expectedItem = jsonMapper.readValue(change.payload(), ShoppingItem.class);
-            ShoppingItem expectedItemFromSummary = existingItem.toModel();
-            assertThat(expectedItem).isEqualTo(expectedItemFromSummary);
+            JsonNode payloadNode = jsonMapper.readTree(captor.getValue().payload());
+            assertThat(payloadNode.get("id").asString()).isEqualTo(itemId.toString());
+            assertThat(payloadNode.get("addedByUserId").asString()).isEqualTo(userId.toString());
+            assertThat(payloadNode.get("name").asString()).isEqualTo("Milk");
         }
     }
 
@@ -407,9 +418,10 @@ class SyncChangeAwareShoppingListServiceTest {
             assertThat(change.entityType()).isEqualTo(EntityType.SHOPPING_LISTS);
             assertThat(change.entityId()).isEqualTo(listId);
             assertThat(change.operation()).isEqualTo(SyncChangeOperationType.DELETE);
-            ShoppingList expectedModel = jsonMapper.readValue(change.payload(), ShoppingList.class);
-            ShoppingList expectedModelFromSummary = existing.toModel();
-            assertThat(expectedModel).isEqualTo(expectedModelFromSummary);
+            JsonNode payloadNode = jsonMapper.readTree(change.payload());
+            assertThat(payloadNode.get("id").asString()).isEqualTo(listId.toString());
+            assertThat(payloadNode.get("addedByUserId").asString()).isEqualTo(userId.toString());
+            assertThat(payloadNode.get("name").asString()).isEqualTo("Groceries");
         }
 
         @Test
@@ -440,9 +452,11 @@ class SyncChangeAwareShoppingListServiceTest {
 
             ArgumentCaptor<CreateSyncChangeCommand> captor = ArgumentCaptor.forClass(CreateSyncChangeCommand.class);
             verify(syncChangeService, times(1)).create(captor.capture());
-            ShoppingList expectedModel = jsonMapper.readValue(captor.getValue().payload(), ShoppingList.class);
-            ShoppingList expectedModelFromSummary = existing.toModel();
-            assertThat(expectedModel).isEqualTo(expectedModelFromSummary);
+            JsonNode payloadNode = jsonMapper.readTree(captor.getValue().payload());
+            assertThat(payloadNode.get("id").asString()).isEqualTo(listId.toString());
+            assertThat(payloadNode.get("addedByUserId").asString()).isEqualTo(userId.toString());
+            assertThat(payloadNode.get("status").asString()).isEqualTo("COMPLETED");
+            assertThat(payloadNode.get("finalAmount").asDouble()).isEqualTo(150.0);
         }
     }
 

@@ -10,7 +10,8 @@ import java.util.UUID;
 @Builder
 public record TransactionSyncPayload(
         UUID id,
-        UUID userId,
+        UUID addedByUserId,
+        UUID updatedByUserId,
         UUID accountId,
         UUID categoryId,
         TransactionType type,
@@ -24,7 +25,8 @@ public record TransactionSyncPayload(
     public static TransactionSyncPayload from(Transaction transaction) {
         return TransactionSyncPayload.builder()
                 .id(transaction.id())
-                .userId(transaction.account().user().id())
+                .addedByUserId(transaction.addedBy().id())
+                .updatedByUserId(transaction.updatedBy().id())
                 .accountId(transaction.account().id())
                 .categoryId(transaction.category().id())
                 .type(transaction.type())

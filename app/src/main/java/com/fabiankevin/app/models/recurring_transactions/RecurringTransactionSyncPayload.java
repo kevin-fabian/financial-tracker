@@ -9,7 +9,8 @@ import java.util.UUID;
 @Builder
 public record RecurringTransactionSyncPayload(
         UUID id,
-        UUID userId,
+        UUID addedByUserId,
+        UUID updatedByUserId,
         UUID accountId,
         UUID categoryId,
         String description,
@@ -20,14 +21,13 @@ public record RecurringTransactionSyncPayload(
         LocalDate endDate,
         RecurringTransactionStatus status,
         Instant createdAt,
-        Instant updatedAt,
-        UUID addedById,
-        UUID updatedById) {
+        Instant updatedAt) {
 
     public static RecurringTransactionSyncPayload from(RecurringTransaction recurringTransaction) {
         return RecurringTransactionSyncPayload.builder()
                 .id(recurringTransaction.id())
-                .userId(recurringTransaction.account().user().id())
+                .addedByUserId(recurringTransaction.addedById())
+                .updatedByUserId(recurringTransaction.updatedById())
                 .accountId(recurringTransaction.account().id())
                 .categoryId(recurringTransaction.category().id())
                 .description(recurringTransaction.description())
@@ -39,8 +39,6 @@ public record RecurringTransactionSyncPayload(
                 .status(recurringTransaction.status())
                 .createdAt(recurringTransaction.createdAt())
                 .updatedAt(recurringTransaction.updatedAt())
-                .addedById(recurringTransaction.addedById())
-                .updatedById(recurringTransaction.updatedById())
                 .build();
     }
 }

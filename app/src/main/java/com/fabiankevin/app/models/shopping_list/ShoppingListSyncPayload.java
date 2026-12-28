@@ -9,7 +9,8 @@ import java.util.UUID;
 @Builder
 public record ShoppingListSyncPayload(
         UUID id,
-        UUID userId,
+        UUID addedByUserId,
+        UUID updatedByUserId,
         String name,
         String description,
         UUID categoryId,
@@ -18,13 +19,13 @@ public record ShoppingListSyncPayload(
         Double finalAmount,
         Instant completedAt,
         Instant createdAt,
-        Instant updatedAt,
-        UUID updatedByUserId) {
+        Instant updatedAt) {
 
     public static ShoppingListSyncPayload from(ShoppingList shoppingList) {
         return ShoppingListSyncPayload.builder()
                 .id(shoppingList.id())
-                .userId(shoppingList.userId())
+                .addedByUserId(shoppingList.userId())
+                .updatedByUserId(shoppingList.updatedByUserId())
                 .name(shoppingList.name())
                 .description(shoppingList.description())
                 .categoryId(shoppingList.category() != null ? shoppingList.category().id() : null)
@@ -34,7 +35,6 @@ public record ShoppingListSyncPayload(
                 .completedAt(shoppingList.completedAt())
                 .createdAt(shoppingList.createdAt())
                 .updatedAt(shoppingList.updatedAt())
-                .updatedByUserId(shoppingList.updatedByUserId())
                 .build();
     }
 }
