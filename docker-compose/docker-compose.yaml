@@ -1,9 +1,5 @@
 services:
   financial-tracker:
-    build:
-      context: ..
-      dockerfile: app/Dockerfile
-      target: jvm-runtime
     image: financial-tracker:0.0.1-SNAPSHOT
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -17,7 +13,8 @@ services:
       SPRING_LIQUIBASE_DEFAULT_SCHEMA: financial_tracker_schema
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://identity-service:9000/oauth2/jwks
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_IDENTITY_TOKEN_URI: http://identity-service:9000/oauth2/token
-      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FINANCIAL_TRACKER_CLIENT_CLIENT_SECRET: ${IDENTITY_CLIENT_SECRET}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FINANCIAL_TRACKER_CLIENT_CLIENT_ID: financial-tracker-client
+      FINANCIAL_TRACKER_CLIENT_SECRET: ${FINANCIAL_TRACKER_CLIENT_SECRET}
       APP_CLIENTS_IDENTITY_SERVICE_BASE_URL: http://identity-service:9000/api
       APP_CLIENTS_IDENTITY_SERVICE_CLIENT_ID: financial-tracker-client
       JAVA_TOOL_OPTIONS: "-XX:+ExitOnOutOfMemoryError -Xmx384m -Xms256m"

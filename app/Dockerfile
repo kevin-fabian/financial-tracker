@@ -5,17 +5,20 @@ ARG APP_GID=10001
 ARG APP_HOME=/opt/app
 ARG APP_JAR=app/target/*.jar
 
-FROM eclipse-temurin:25-jre AS jvm-runtime
+FROM eclipse-temurin:25-jre-alpine AS jvm-runtime
 
 ARG APP_UID
 ARG APP_GID
 ARG APP_HOME
 ARG APP_JAR
 
+# Install curl for healthcheck
+RUN apk add --no-cache curl
+
 # Create a locked-down, non-root runtime user.
-RUN groupadd --gid "${APP_GID}" app \
-	&& useradd --uid "${APP_UID}" --gid "${APP_GID}" \
-	--no-create-home --shell /usr/sbin/nologin app
+RUN addgroup -g "${APP_GID}" app \
+	&& adduser -u "${APP_UID}" -G app \
+	-D -H -s /usr/sbin/nologin app
 
 WORKDIR ${APP_HOME}
 

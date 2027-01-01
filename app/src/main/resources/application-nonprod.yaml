@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:postgresql://postgres:5432/financial_tracker_db
+    url: jdbc:postgresql://localhost:5432/financial_tracker_db
     driver-class-name: org.postgresql.Driver
     username: financial_tracker_apps
     password: financial_tracker_apps
@@ -8,9 +8,17 @@ spring:
       schema: financial_tracker_schema
       maximum-pool-size: 10
       minimum-idle: 1
+  liquibase:
+    user: financial_tracker_user
+    password: financial_tracker_user
+    default-schema: financial_tracker_schema
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
-    show-sql: false
+    properties:
+      hibernate:
+        show_sql: false
+    hibernate:
+      ddl-auto: none
   security:
     oauth2:
       client:
@@ -19,12 +27,12 @@ spring:
             client-secret: 123456
         provider:
           identity:
-            token-uri: http://identity-service:9000/oauth2/token
+            token-uri: http://localhost:9000/oauth2/token
 
 app:
   clients:
     identity-service:
-      base-url: http://identity-service:9000/api
+      base-url: http://localhost:9000/api
       client-id: financial-tracker-client
 
 logging:

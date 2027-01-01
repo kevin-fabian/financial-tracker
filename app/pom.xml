@@ -139,8 +139,8 @@
                             <verbose>false</verbose>
                             <driver>${db.driver}</driver>
                             <url>${db.url}</url>
-                            <username>${liquibase.username}</username>
-                            <password>${liquibase.password}</password>
+                            <username>${db.username}</username>
+                            <password>${db.password}</password>
                             <defaultSchemaName>${db.schema}</defaultSchemaName>
                             <changelogSchemaName>${db.schema}</changelogSchemaName>
                         </configuration>

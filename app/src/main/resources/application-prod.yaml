@@ -16,7 +16,7 @@ spring:
       client:
         registration:
           financial-tracker-client:
-            client-secret: ${IDENTITY_CLIENT_SECRET}
+            client-secret: ${FINANCIAL_TRACKER_CLIENT_SECRET}
         provider:
           identity:
             token-uri: http://identity-service:9000/oauth2/token

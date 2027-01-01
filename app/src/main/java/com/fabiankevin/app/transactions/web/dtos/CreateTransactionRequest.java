@@ -20,7 +20,7 @@ public record CreateTransactionRequest(
         double amount,
 
         @Schema(description = "Transaction description", example = "Dinner with friends")
-        @Size(min = 1, max = 256)
+        @Size(max = 256)
         String description,
 
         @NotNull(message = "Transaction date is required")
