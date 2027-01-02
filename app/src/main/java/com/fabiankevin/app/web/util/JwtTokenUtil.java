@@ -17,7 +17,7 @@ public final class JwtTokenUtil {
     /**
      * JWT claim name for the user device identifier.
      */
-    public static final String USER_DEVICE_CLAIM = "userDevice";
+    public static final String USER_DEVICE_CLAIM = "userDeviceId";
 
     /**
      * Extracts the user ID from the JWT subject claim.

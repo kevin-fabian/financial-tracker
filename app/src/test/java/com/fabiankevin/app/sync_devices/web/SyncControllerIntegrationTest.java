@@ -237,7 +237,7 @@ class SyncControllerIntegrationTest {
                                     .jwt(jwt -> jwt
                                             .audience(List.of("financial-tracker-test"))
                                             .claim("sub", userId)
-                                            .claim("userDevice", requestUserDeviceId)
+                                            .claim("userDeviceId", requestUserDeviceId)
                                             .claim("scope", List.of())
                                     ))
                             .contentType(MediaType.APPLICATION_JSON)
@@ -312,7 +312,7 @@ class SyncControllerIntegrationTest {
                                     .jwt(jwt -> jwt
                                             .audience(List.of("financial-tracker-test"))
                                             .claim("sub", userId)
-                                            .claim("userDevice", "test-device-001")
+                                            .claim("userDeviceId", "test-device-001")
                                             .claim("scope", List.of())
                                     ))
                             .contentType(MediaType.APPLICATION_JSON)

@@ -129,8 +129,11 @@ public class DefaultHouseholdService implements HouseholdService {
 
         Household saved = householdRepository.save(updatedHousehold);
         HouseholdSummary summary = saved.toSummary(Map.of());
+        EventAction eventAction = isMemberThemselves
+                ? EventAction.HOUSEHOLD_MEMBER_LEFT
+                : EventAction.HOUSEHOLD_MEMBER_REMOVED;
         householdEventPublisher.publish(household.id(), new HouseholdEventPayload(
-                EventAction.HOUSEHOLD_MEMBER_LEFT,
+                eventAction,
                 requestingUserId.toString(),
                 summary
         ));

@@ -471,7 +471,7 @@ class DefaultHouseholdServiceTest {
         }
 
         @Test
-        void givenHouseholdLeaderRemovesHouseholdMember_thenPublishesLeaveHouseholdEvent() {
+        void givenHouseholdLeaderRemovesHouseholdMember_thenPublishesRemoveMemberEvent() {
             UUID partyLeaderId = UUID.randomUUID();
             UUID participantId = UUID.randomUUID();
             UUID householdId = UUID.randomUUID();
@@ -514,7 +514,7 @@ class DefaultHouseholdServiceTest {
             com.fabiankevin.app.events.dtos.HouseholdEventPayload publishedPayload = payloadCaptor.getValue();
 
             assertEquals(householdId, publishedTargetId);
-            assertEquals(EventAction.HOUSEHOLD_MEMBER_LEFT, publishedPayload.action());
+            assertEquals(EventAction.HOUSEHOLD_MEMBER_REMOVED, publishedPayload.action());
             assertNotNull(publishedPayload.payload());
             assertEquals(householdId, publishedPayload.payload().id());
             assertEquals("Family Budget", publishedPayload.payload().name());
